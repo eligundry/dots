@@ -117,7 +117,7 @@
   "autoUpdatesChannel": "latest",
   "timeFormat": "24-hour",
   "skipDangerousModePermissionPrompt": true,
-  "theme": "light",
+  "theme": "auto",
   "editorMode": "vim",
   "skipAutoPermissionPrompt": true,
   "autoMode": {

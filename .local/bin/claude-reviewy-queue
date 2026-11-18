@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Start an interactive Claude looping /reviewy (`/loop 10m /reviewy <url>
 # until ...`) in a tmux window for each of my open PRs with unanswered review
-# threads: unresolved, and the last comment isn't mine. The loop rebases on
+# threads: unresolved, and the last comment isn't mine. Stacked PRs (based
+# on another of my PRs' branches) are handled together in one session, so it
+# shares context and can restack. The loop rebases on
 # main before pushing, re-requests Copilot, fixes CI, and stops itself once
 # Copilot is satisfied and CI passes (see "Looping until the PR is done" in
 # ~/.claude/commands/reviewy.md).
@@ -13,10 +15,11 @@
 # threads unanswered doesn't respawn every tick; a new comment re-queues it.
 #
 # Defaults to codeclimate/edp in ~/Code/edp. Detection is plain gh (no
-# tokens). Each PR gets window `reviewy-<pr>` in the tmux session "agents"
-# (see agents-window), in a worktree on its branch (an existing clean
-# worktree for that branch is reused; one with uncommitted changes other than
-# .env files means the PR is skipped).
+# tokens). Each PR or stack gets window `reviewy-<bottom pr>` in the tmux
+# session "agents" (see agents-window). Existing clean worktrees of its
+# branches are reused (any with uncommitted changes other than .env files
+# means the stack is skipped); otherwise a new worktree is checked out on the
+# top branch.
 # The usual notify.sh click-to-focus alerts land in the window.
 #
 # Interactive Claude never exits on its own, so each run also closes reviewy
@@ -64,53 +67,103 @@ flags="${XDG_STATE_HOME:-$HOME/.local/state}/needs-you"
     git -C "$dir" worktree remove "$dir/.claude/worktrees/$job" 2>/dev/null || true
 done
 
-prs="$(timeout 60 gh pr list --repo "$repo" --author @me --search draft:false \
-  --json number,url,headRefName --jq '.[] | "\(.number) \(.url) \(.headRefName)"')" ||
+# One line per stack, bottom PR first: "number,url,branch,isDraft ..." A PR is
+# stacked on another of mine when its base is that PR's branch. PRs assigned
+# to anyone else are someone else's to finish, so they're left out.
+stacks="$(timeout 60 gh pr list --repo "$repo" --author @me \
+  --json number,url,headRefName,baseRefName,isDraft,assignees --jq '
+  map(select(all(.assignees[]; .login == "'"$me"'")))
+  | . as $all | ($all | map(.headRefName)) as $heads
+  | def chain($p): [$p] + ([$all[] | select(.baseRefName == $p.headRefName)]
+      | sort_by(.number) | map(chain(.)) | add // []);
+  [$all[] | select(.baseRefName as $b | $heads | index($b) | not)] | sort_by(.number)
+  | .[] | [chain(.)[] | "\(.number),\(.url),\(.headRefName),\(.isDraft)"] | join(" ")')" ||
   { log "gh pr list failed or timed out"; exit 1; }
 
-while read -r pr url branch <&3; do
-  [[ -n "$pr" ]] || continue
-  job="reviewy-$pr"
-  agents-window --has "$job" && continue
+while read -r -a members <&3; do
+  (( ${#members[@]} )) || continue
+  job="reviewy-${members[0]%%,*}"
+  prs=() urls=() branches=() marks=() running=
+  for m in "${members[@]}"; do
+    IFS=, read -r pr url branch draft <<<"$m"
+    prs+=("$pr") urls+=("$url") branches+=("$branch")
+    agents-window --has "reviewy-$pr" && running=1
+  done
+  [[ -n "$running" ]] && continue
 
-  # commentIds of the last comment in each unresolved thread not ending with me.
-  threads="$(timeout 60 gh-unresolved-reviews "$owner" "$name" "$pr" </dev/null)" ||
-    { log "skip #$pr: gh-unresolved-reviews failed or timed out"; continue; }
-  unanswered="$(awk -v me="$me" '
-    /^Thread [0-9]+ / { if (who && who != me) print id; who = "" }
-    /^  @[^ ]+ \((review|reply)\) \[commentId: [0-9]+\]:$/ {
-      who = substr($1, 2); id = $NF; gsub(/[^0-9]/, "", id) }
-    END { if (who && who != me) print id }' <<<"$threads")"
-  [[ -n "$unanswered" ]] || { rm -f "$state_dir/$pr"; continue; }
-  sig="$(tr '\n' ' ' <<<"$unanswered")"
-  [[ "$(cat "$state_dir/$pr" 2>/dev/null)" == "$sig" ]] && continue
-  [[ -n "$seed" ]] && { echo "$sig" > "$state_dir/$pr"; log "seeded #$pr"; continue; }
-
-  wt="$(git -C "$dir" worktree list --porcelain |
-    awk -v b="refs/heads/$branch" '/^worktree /{p=substr($0,10)} $0=="branch "b{print p}')"
-  # Local .env tweaks don't count as work in progress.
-  if [[ -n "$wt" && -n "$(git -C "$wt" status --porcelain -- . ':(exclude,glob)**/.env*')" ]]; then
-    log "skip #$pr: $wt has uncommitted changes"; continue
+  # Start when any non-draft PR in the stack has a new set of unanswered
+  # threads: commentIds of the last comment in each unresolved thread not
+  # ending with me.
+  changed=
+  for i in "${!prs[@]}"; do
+    pr="${prs[$i]}"
+    [[ "${members[$i]##*,}" == true ]] && continue
+    threads="$(timeout 60 gh-unresolved-reviews "$owner" "$name" "$pr" </dev/null)" ||
+      { log "skip #$pr: gh-unresolved-reviews failed or timed out"; continue; }
+    unanswered="$(awk -v me="$me" '
+      /^Thread [0-9]+ / { if (who && who != me) print id; who = "" }
+      /^  @[^ ]+ \((review|reply)\) \[commentId: [0-9]+\]:$/ {
+        who = substr($1, 2); id = $NF; gsub(/[^0-9]/, "", id) }
+      END { if (who && who != me) print id }' <<<"$threads")"
+    [[ -n "$unanswered" ]] || { rm -f "$state_dir/$pr"; continue; }
+    sig="$(tr '\n' ' ' <<<"$unanswered")"
+    marks+=("$pr $sig")
+    [[ "$(cat "$state_dir/$pr" 2>/dev/null)" == "$sig" ]] || changed=1
+  done
+  [[ -n "$changed" ]] || continue
+  if [[ -n "$seed" ]]; then
+    for mark in "${marks[@]}"; do echo "${mark#* }" > "$state_dir/${mark%% *}"; done
+    log "seeded ${prs[*]/#/#}"; continue
   fi
 
-  log "starting $job for $url"
+  # Reuse worktrees that already have a stack branch checked out (top of the
+  # stack first); local .env tweaks don't count as work in progress.
+  wts=() wt_branches=() dirty=
+  for (( i = ${#branches[@]} - 1; i >= 0; i-- )); do
+    w="$(git -C "$dir" worktree list --porcelain |
+      awk -v b="refs/heads/${branches[$i]}" '/^worktree /{p=substr($0,10)} $0=="branch "b{print p}')"
+    [[ -n "$w" ]] || continue
+    if [[ -n "$(git -C "$w" status --porcelain -- . ':(exclude,glob)**/.env*')" ]]; then
+      log "skip ${prs[*]/#/#}: $w has uncommitted changes"; dirty=1; break
+    fi
+    wts+=("$w") wt_branches+=("${branches[$i]}")
+  done
+  [[ -n "$dirty" ]] && continue
+
+  log "starting $job for ${urls[*]}"
   [[ -n "$dry_run" ]] && continue
 
-  if [[ -z "$wt" ]]; then
-    wt="$dir/.claude/worktrees/$job"
-    timeout 60 git -C "$dir" fetch -q origin "$branch" ||
-      { log "skip #$pr: git fetch failed or timed out"; continue; }
-    if git -C "$dir" show-ref -q --verify "refs/heads/$branch"; then
-      git -C "$dir" worktree add -q "$wt" "$branch" </dev/null
+  timeout 60 git -C "$dir" fetch -q origin "${branches[@]}" </dev/null ||
+    { log "skip ${prs[*]/#/#}: git fetch failed or timed out"; continue; }
+  ff=1
+  for i in "${!wts[@]}"; do
+    git -C "${wts[$i]}" merge -q --ff-only "origin/${wt_branches[$i]}" </dev/null ||
+      { log "skip ${prs[*]/#/#}: can't fast-forward ${wts[$i]}"; ff=; break; }
+  done
+  [[ -n "$ff" ]] || continue
+  if (( ${#wts[@]} == 0 )); then
+    top="${branches[${#branches[@]}-1]}"
+    wts=("$dir/.claude/worktrees/$job")
+    if git -C "$dir" show-ref -q --verify "refs/heads/$top"; then
+      git -C "$dir" worktree add -q "${wts[0]}" "$top" </dev/null
+      git -C "${wts[0]}" merge -q --ff-only "origin/$top" </dev/null ||
+        { log "skip ${prs[*]/#/#}: can't fast-forward $top"; continue; }
     else
-      git -C "$dir" worktree add -q --track -b "$branch" "$wt" "origin/$branch" </dev/null
+      git -C "$dir" worktree add -q --track -b "$top" "${wts[0]}" "origin/$top" </dev/null
     fi
   fi
-  timeout 60 git -C "$wt" pull -q --ff-only origin "$branch" </dev/null ||
-    { log "skip #$pr: can't fast-forward $wt"; continue; }
 
   # Mark before starting so the same review state never spawns twice.
-  echo "$sig" > "$state_dir/$pr"
-  agents-window "$job" "$wt" claude -n "reviewy #$pr" \
-    "/loop 10m /reviewy $url until Copilot is satisfied and all CI checks pass, rebasing on main before every push"
-done 3<<<"$prs"
+  for mark in "${marks[@]}"; do echo "${mark#* }" > "$state_dir/${mark%% *}"; done
+  if (( ${#prs[@]} == 1 )); then
+    what="$url"
+  else
+    what="${urls[*]} (a stack, bottom first)"
+  fi
+  # Other branches' worktrees, so Claude can work in them. --add-dir takes a
+  # list, so it goes before -n.
+  add_dirs=()
+  (( ${#wts[@]} > 1 )) && add_dirs=(--add-dir "${wts[@]:1}")
+  agents-window "$job" "${wts[0]}" claude "${add_dirs[@]}" -n "reviewy ${prs[*]/#/#}" \
+    "/loop 10m /reviewy $what until Copilot is satisfied and all CI checks pass, rebasing on main before every push"
+done 3<<<"$stacks"

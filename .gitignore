@@ -65,3 +65,5 @@
 
 # fish rewrites this on every shell start (init counter churn)
 .config/fish/fish_variables
+
+**/.claude/settings.local.json

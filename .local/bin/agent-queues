@@ -9,7 +9,9 @@
 #   seed     mark everything currently pending as handled, so only new work
 #            starts an agent
 #   on       load the launchd job (polls every 5 min) and run it now
-#   off      unload the launchd job; running windows are left alone
+#   run      run the job now instead of waiting for the next poll
+#   off      unload and disable the launchd job (stays off after login);
+#            running windows are left alone
 #   status   loaded jobs, running windows, recent log lines
 #
 # Jobs: codex-review-queue, claude-reviewy-queue (default: both).
@@ -34,13 +36,19 @@ case "$cmd" in
     for job in "${jobs[@]}"; do echo "== $job"; "$job" "$flag"; done ;;
   on)
     for job in "${jobs[@]}"; do
+      launchctl enable "$domain/com.eligundry.$job"
       launchctl bootstrap "$domain" "$HOME/Library/LaunchAgents/com.eligundry.$job.plist" 2>/dev/null ||
         echo "$job already loaded"
       launchctl kickstart "$domain/com.eligundry.$job"
     done ;;
+  run)
+    for job in "${jobs[@]}"; do
+      launchctl kickstart "$domain/com.eligundry.$job" || echo "$job not loaded (agent-queues on $job)"
+    done ;;
   off)
     for job in "${jobs[@]}"; do
       launchctl bootout "$domain/com.eligundry.$job" 2>/dev/null || echo "$job not loaded"
+      launchctl disable "$domain/com.eligundry.$job"
     done ;;
   status)
     for job in "${jobs[@]}"; do
@@ -53,5 +61,5 @@ case "$cmd" in
     done
     echo "== agents windows (id job idle_seconds)"
     agents-window --list ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; [[ -z "$cmd" || "$cmd" == -h || "$cmd" == --help ]] ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; [[ -z "$cmd" || "$cmd" == -h || "$cmd" == --help ]] ;;
 esac
