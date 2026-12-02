@@ -18,9 +18,7 @@ fpath=($HOME/.local/bin $fpath)
 
 if type brew &>/dev/null; then
   FPATH=$(brew --prefix)/share/zsh-completions:$FPATH
-
-  autoload -Uz compinit
-  compinit
+  # compinit is run by `zplug load` below; calling it here too runs it twice
 fi
 
 ################################################################################
