@@ -238,7 +238,12 @@ require("lazy").setup(
     {
       "lewis6991/gitsigns.nvim",
       tag = "release",
-      config = true,
+      opts = {
+        -- Make gitsigns work for yadm-managed dotfiles (work tree = $HOME)
+        worktrees = {
+          { toplevel = vim.env.HOME, gitdir = vim.env.HOME .. "/.local/share/yadm/repo.git" },
+        },
+      },
     },
     {
       "nvim-lualine/lualine.nvim",
@@ -1244,7 +1249,8 @@ require("lazy").setup(
     -- }}}
     -- Syntax Highlighting {{{
     {
-      "norcalli/nvim-colorizer.lua",
+      -- Maintained fork; norcalli's original calls the deprecated vim.tbl_flatten
+      "catgoose/nvim-colorizer.lua",
       ft = {
         "css",
         "less",
@@ -1257,9 +1263,12 @@ require("lazy").setup(
         "typescriptreact",
       },
       config = function(self)
-        require("colorizer").setup(self.ft, {
-          css = true,
-          css_fn = true,
+        require("colorizer").setup({
+          filetypes = self.ft,
+          user_default_options = {
+            css = true,
+            css_fn = true,
+          },
         })
       end,
     },
