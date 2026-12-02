@@ -115,6 +115,7 @@
     "defaultEnvironmentId": "ccpool_01XCetDeH8UjnA3eTCeex6Eq"
   },
   "autoUpdatesChannel": "latest",
+  "tui": "default",
   "timeFormat": "24-hour",
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
@@ -162,5 +163,10 @@
   },
   "feedbackSurveyState": {
     "lastShownTime": 1755793168053
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
   }
 }
