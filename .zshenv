@@ -4,3 +4,11 @@ DEBIAN_PREVENT_KEYBOARD_CHANGES=yes
 
 # Personal scripts
 path=($HOME/.local/bin $path)
+
+# Personal man pages (e.g. `man dots`). macOS man only finds ~/.local/share/man
+# when ~/.local/bin is on PATH, so add it explicitly. A trailing/empty entry
+# keeps the system defaults.
+case ":$MANPATH:" in
+  *":$HOME/.local/share/man:"*) ;;
+  *) export MANPATH="$HOME/.local/share/man:$MANPATH" ;;
+esac

@@ -2,6 +2,12 @@
 # is declared in tracked config; fish_add_path skips dirs that don't exist.
 fish_add_path -g ~/.local/bin ~/.fabro/bin /Applications/Ghostty.app/Contents/MacOS
 
+# Personal man pages (e.g. `man dots`). macOS man only finds ~/.local/share/man
+# when ~/.local/bin is on PATH, so add it explicitly. An empty MANPATH entry
+# keeps the system defaults.
+set -q MANPATH; or set -gx MANPATH ''
+contains -- ~/.local/share/man $MANPATH; or set -gx MANPATH ~/.local/share/man $MANPATH
+
 if status is-interactive
   # Starship for prompt
   starship init fish | source
