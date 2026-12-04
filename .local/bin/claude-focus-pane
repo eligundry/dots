@@ -11,7 +11,7 @@
 #   3. no clients at all: open a new Ghostty window attached to the session
 # Then focuses the Ghostty terminal whose tty is that client's tty.
 
-TMUX_BIN=/opt/homebrew/bin/tmux
+TMUX_BIN=${CLAUDE_TMUX_BIN:-/opt/homebrew/bin/tmux}
 pane="$1"
 
 activate_ghostty() { osascript -e 'tell application "Ghostty" to activate' >/dev/null 2>&1; }
@@ -24,7 +24,7 @@ fi
 # The pane may have moved windows/sessions since the notification was sent, so
 # resolve where it lives now rather than trusting stale names.
 # (display-message -t on a dead pane exits 0 with empty fields, so look it up.)
-loc=$("$TMUX_BIN" list-panes -a -F '#{pane_id}	#{session_name}	#{window_id}' 2>/dev/null |
+loc=$("$TMUX_BIN" -u list-panes -a -F '#{pane_id}	#{session_name}	#{window_id}' 2>/dev/null |
     awk -F'\t' -v p="$pane" '$1 == p { print $2 "\t" $3; exit }')
 if [[ -z "$loc" ]]; then
     activate_ghostty   # pane is gone; best we can do
@@ -32,13 +32,13 @@ if [[ -z "$loc" ]]; then
 fi
 IFS=$'\t' read -r session window <<<"$loc"
 
-clients=$("$TMUX_BIN" list-clients -F '#{client_activity}	#{client_tty}	#{client_session}' 2>/dev/null | sort -rn)
+clients=$("$TMUX_BIN" -u list-clients -F '#{client_activity}	#{client_tty}	#{client_session}' 2>/dev/null | sort -rn)
 client_tty=$(awk -F'\t' -v s="$session" '$3 == s { print $2; exit }' <<<"$clients")
 [[ -n "$client_tty" ]] || client_tty=$(head -n1 <<<"$clients" | cut -f2)
 
 if [[ -z "$client_tty" ]]; then
     # Nobody is attached anywhere: open a Ghostty window that attaches.
-    "$TMUX_BIN" select-window -t "$window" \; select-pane -t "$pane"
+    "$TMUX_BIN" -u select-window -t "$window" \; select-pane -t "$pane"
     osascript - "$TMUX_BIN" "$session" >/dev/null 2>&1 <<'APPLESCRIPT'
 on run argv
     tell application "Ghostty"
@@ -52,7 +52,7 @@ APPLESCRIPT
     exit 0
 fi
 
-"$TMUX_BIN" switch-client -c "$client_tty" -t "=$session" \; \
+"$TMUX_BIN" -u switch-client -c "$client_tty" -t "=$session" \; \
     select-window -t "$window" \; \
     select-pane -t "$pane"
 

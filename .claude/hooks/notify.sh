@@ -24,8 +24,11 @@
 #   CLAUDE_NOTIFY_FORCE=1    send even if you're looking at the pane
 #   CLAUDE_NOTIFY_DRY_RUN=1  print what would be sent instead of sending
 #   CLAUDE_NOTIFY_DEBUG=1    save each payload to $state_dir/last-<event>.json
+#   CLAUDE_TMUX_BIN=…        tmux to drive (also read by claude-focus-pane)
+#
+# Tests: ~/.claude/hooks/tests/notify.test.sh (throwaway tmux server, safe to run)
 
-TMUX_BIN=/opt/homebrew/bin/tmux
+TMUX_BIN=${CLAUDE_TMUX_BIN:-/opt/homebrew/bin/tmux}
 NOTIFIER=/opt/homebrew/bin/terminal-notifier
 FOCUS=$HOME/.local/bin/claude-focus-pane
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/claude-notify"
@@ -163,7 +166,7 @@ fi
 
 in_tmux=false
 if [[ -n "$pane" ]]; then
-    where=$("$TMUX_BIN" list-panes -a -F '#{pane_id}	#{session_name}:#{window_index}	#{pane_title}	#{pane_tty}' 2>/dev/null |
+    where=$("$TMUX_BIN" -u list-panes -a -F '#{pane_id}	#{session_name}:#{window_index}	#{pane_title}	#{pane_tty}' 2>/dev/null |
         awk -F'\t' -v p="$pane" '$1 == p { print $2 "\t" $3 "\t" $4; exit }')
     if [[ -n "$where" ]]; then
         in_tmux=true
@@ -184,7 +187,7 @@ subtitle=$(jq -Rr 'if length > 70 then .[:69] + "…" else . end' <<<"$subtitle"
 looking_at_it() {
     $in_tmux || return 1
     [[ "$(lsappinfo info -only bundleid "$(lsappinfo front)" 2>/dev/null)" == *com.mitchellh.ghostty* ]] || return 1
-    "$TMUX_BIN" list-clients -F '#{client_flags}|#{pane_id}' 2>/dev/null |
+    "$TMUX_BIN" -u list-clients -F '#{client_flags}|#{pane_id}' 2>/dev/null |
         grep -q "focused.*|$pane\$"
 }
 if [[ -z "$CLAUDE_NOTIFY_FORCE" && -z "$CLAUDE_NOTIFY_DRY_RUN" ]] && looking_at_it; then
