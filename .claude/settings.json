@@ -28,6 +28,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/notify.sh"
           }
         ]
       }
@@ -62,6 +66,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/notify.sh"
           }
         ]
       }
@@ -72,6 +80,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/notify.sh"
           }
         ]
       }
@@ -83,6 +95,26 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/notify.sh"
           }
         ]
       }

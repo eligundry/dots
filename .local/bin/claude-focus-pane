@@ -1,0 +1,80 @@
+#!/bin/bash
+# Bring a tmux pane to the front: Ghostty window -> tab -> tmux session ->
+# window -> pane. Used as the click action of Claude Code notifications
+# (~/.claude/hooks/notify.sh), but works for any pane.
+#
+#   claude-focus-pane %16
+#
+# Picks the tmux client to drive like this:
+#   1. a client already showing the pane's session (most recently active wins)
+#   2. otherwise the most recently active client, switched to that session
+#   3. no clients at all: open a new Ghostty window attached to the session
+# Then focuses the Ghostty terminal whose tty is that client's tty.
+
+TMUX_BIN=/opt/homebrew/bin/tmux
+pane="$1"
+
+activate_ghostty() { osascript -e 'tell application "Ghostty" to activate' >/dev/null 2>&1; }
+
+if [[ -z "$pane" ]]; then
+    echo "usage: claude-focus-pane <pane-id>" >&2
+    exit 64
+fi
+
+# The pane may have moved windows/sessions since the notification was sent, so
+# resolve where it lives now rather than trusting stale names.
+# (display-message -t on a dead pane exits 0 with empty fields, so look it up.)
+loc=$("$TMUX_BIN" list-panes -a -F '#{pane_id}	#{session_name}	#{window_id}' 2>/dev/null |
+    awk -F'\t' -v p="$pane" '$1 == p { print $2 "\t" $3; exit }')
+if [[ -z "$loc" ]]; then
+    activate_ghostty   # pane is gone; best we can do
+    exit 0
+fi
+IFS=$'\t' read -r session window <<<"$loc"
+
+clients=$("$TMUX_BIN" list-clients -F '#{client_activity}	#{client_tty}	#{client_session}' 2>/dev/null | sort -rn)
+client_tty=$(awk -F'\t' -v s="$session" '$3 == s { print $2; exit }' <<<"$clients")
+[[ -n "$client_tty" ]] || client_tty=$(head -n1 <<<"$clients" | cut -f2)
+
+if [[ -z "$client_tty" ]]; then
+    # Nobody is attached anywhere: open a Ghostty window that attaches.
+    "$TMUX_BIN" select-window -t "$window" \; select-pane -t "$pane"
+    osascript - "$TMUX_BIN" "$session" >/dev/null 2>&1 <<'APPLESCRIPT'
+on run argv
+    tell application "Ghostty"
+        set cfg to new surface configuration
+        set command of cfg to (item 1 of argv) & " attach-session -t " & quoted form of ("=" & item 2 of argv)
+        new window with configuration cfg
+        activate
+    end tell
+end run
+APPLESCRIPT
+    exit 0
+fi
+
+"$TMUX_BIN" switch-client -c "$client_tty" -t "=$session" \; \
+    select-window -t "$window" \; \
+    select-pane -t "$pane"
+
+# Raise the Ghostty window and tab holding that client and focus its split.
+osascript - "$client_tty" >/dev/null 2>&1 <<'APPLESCRIPT' || activate_ghostty
+on run argv
+    set wanted to item 1 of argv
+    tell application "Ghostty"
+        repeat with w in windows
+            repeat with tb in tabs of w
+                repeat with t in terminals of tb
+                    if tty of t is wanted then
+                        activate window w
+                        select tab tb
+                        focus t
+                        activate
+                        return
+                    end if
+                end repeat
+            end repeat
+        end repeat
+        activate
+    end tell
+end run
+APPLESCRIPT

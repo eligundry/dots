@@ -425,6 +425,27 @@ List running jobs with
 .B agents-window --list
 and close one with
 .BR "tmux kill-window -t agents:<job>" .
+.SS Notifications
+.I ~/.claude/hooks/notify.sh
+sends a macOS notification (via
+.BR terminal-notifier )
+when Claude Code needs me: a permission prompt (showing the command, file or
+URL), an
+.B AskUserQuestion
+(showing the question and options), the end of a turn ("Done in 4m 12s" and
+Claude's last message), an API error, or MCP or agent input. The subtitle is
+.I <tmux session>:<window> \(md <task title>
+and each session keeps one notification, which is cleared when I send the
+next prompt. Nothing is sent while I'm already looking at that pane. Clicking
+the notification runs
+.BR claude-focus-pane .
+The tmux window name for a Claude pane is its task title (first 40
+characters), and the pane also rings the tmux bell so the window is flagged.
+Test with
+.B CLAUDE_NOTIFY_DRY_RUN=1
+(print instead of send) or
+.B CLAUDE_NOTIFY_FORCE=1
+(send even when focused).
 .SH SCRIPTS
 Personal scripts live in
 .I ~/.local/bin
@@ -446,6 +467,14 @@ in the tmux session
 .BR agents ,
 unless that job is already running. See
 .BR "Background Review Queues" .
+.TP
+.B claude-focus-pane <pane-id>
+Bring a tmux pane to the front: the Ghostty window and tab holding a tmux
+client (matched by tty through Ghostty's AppleScript), then the pane's session,
+window and pane. Prefers a client already on that session, otherwise switches
+the most recently active one, and opens a new Ghostty window attached to the
+session if nothing is attached. The click action for Claude Code
+notifications.
 .TP
 .B claude-reviewy-queue [--dry-run | --seed] [owner/repo] [checkout_dir]
 Run
