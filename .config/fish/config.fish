@@ -1,6 +1,6 @@
 # Personal scripts and app CLIs. Use -g (not universal fish_user_paths) so this
 # is declared in tracked config; fish_add_path skips dirs that don't exist.
-fish_add_path -g ~/.local/bin ~/.fabro/bin /Applications/Ghostty.app/Contents/MacOS
+fish_add_path -g ~/.local/bin ~/go/bin ~/.fabro/bin /Applications/Ghostty.app/Contents/MacOS
 
 # Personal man pages (e.g. `man dots`). macOS man only finds ~/.local/share/man
 # when ~/.local/bin is on PATH, so add it explicitly. An empty MANPATH entry
