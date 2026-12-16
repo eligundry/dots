@@ -73,7 +73,7 @@ user** instead of working around it.
 1. **Gather context.** Run `gh-pr-review-context`. Read the description to learn
    what the PR is *supposed* to do. Note the existing unresolved threads so you
    don't repeat a point someone has already raised. If the PR is merged/closed,
-   tell the user and stop (after step 11's cleanup) unless they asked anyway.
+   tell the user and stop (after step 10's cleanup) unless they asked anyway.
 
 2. **Use the checkout.** Note the `path` and `cleanup` lines from the
    `## Checkout` section. All file reads and code searches for the rest of the
@@ -97,26 +97,18 @@ user** instead of working around it.
    Verify each suspicion against the actual code before you write it up. If you
    still can't confirm it, phrase it as a question instead of a claim.
 
-4. **Over-engineering review (ponytail).** Read
-   `~/.agents/skills/ponytail-review/SKILL.md` and apply it to the same diff:
-   reinvented stdlib, unneeded dependencies, speculative abstractions, dead
-   flexibility. Skip its one-line output format and `net:` score. Each finding
-   becomes a line comment in this review, written as a nit (see below). Under
-   Claude Code you may run this pass in a parallel sub-agent while you do step 3;
-   give it the checkout `path`.
-
-5. **Classify every finding** and prefix its comment with the label:
+4. **Classify every finding** and prefix its comment with the label:
    - `**blocking:**` — a real bug, security hole, data-loss risk, broken
      contract, or a PR that doesn't do what it claims. Serious enough that it
      must not merge as is.
-   - `**nit:**` — style, naming, readability, small simplifications, every
-     ponytail finding, and missing tests for low-risk code.
+   - `**nit:**` — style, naming, readability, small simplifications, and missing
+     tests for low-risk code.
    - `**question:**` — something you couldn't verify. A question never blocks
      on its own.
 
    Be strict about `blocking`. If it's a matter of taste, it's a nit.
 
-6. **Write the line comments.** One finding per comment, on the most specific
+5. **Write the line comments.** One finding per comment, on the most specific
    line or line range (`start_line`/`line`) in the annotated diff. Say what's
    wrong and why in a sentence or two, then the fix. When the fix is small and
    replaces exactly the commented lines, use a GitHub suggestion block:
@@ -130,19 +122,19 @@ user** instead of working around it.
    Findings about code *outside* the diff can't be line comments. Put those in
    the body.
 
-7. **Write the review body. Overall commentary only.** A few sentences: what
+6. **Write the review body. Overall commentary only.** A few sentences: what
    the PR does well, the overall assessment, and any cross-cutting concern or
    out-of-diff finding. Do **not** restate the line comments or list them.
    Don't add a bot disclaimer; `gh-submit-review` appends one.
 
-8. **Pick the verdict:**
+7. **Pick the verdict:**
    - any `blocking` finding → `REQUEST_CHANGES`
    - otherwise → `APPROVE`, even when there are nits and questions. The body
      should say the nits are optional.
    - The PR author is you (`[SELF-REVIEW]`) → pick the verdict as above anyway;
      the script downgrades it to `COMMENT` and states the verdict in the body.
 
-9. **Write the review JSON** with your file-writing tool (not a shell heredoc)
+8. **Write the review JSON** with your file-writing tool (not a shell heredoc)
    to a temp location: the scratchpad directory under Claude Code, or
    `${TMPDIR:-/tmp}/eli-review-PR_NUMBER.json` under Codex. Do not write it
    inside the repo.
@@ -161,7 +153,7 @@ user** instead of working around it.
 
    `side` defaults to `RIGHT`; set `"LEFT"` only for `-` lines.
 
-10. **Submit:**
+9. **Submit:**
 
     ```bash
     gh-submit-review OWNER REPO PR_NUMBER /path/to/review.json
@@ -172,19 +164,18 @@ user** instead of working around it.
     the offending comment's `path`/`line`/`side` against the annotated diff, or
     move that finding into the body, and submit again.
 
-11. **Tear down.** If the `## Checkout` section printed a `cleanup:` command (not `none`), run it.
+10. **Tear down.** If the `## Checkout` section printed a `cleanup:` command (not `none`), run it.
     Do this however the review ends: after submitting, after a dry run, or when
     you stop early because of an error or a closed PR. Never remove a checkout
     that printed `created: no`.
 
-12. **Report** to the user: the verdict, the review URL from the script's
+11. **Report** to the user: the verdict, the review URL from the script's
     output, and a short list of the findings, blocking ones first.
 
 ## Checklist before you finish
 
 - [ ] `gh-pr-review-context` was my first tool call, and I didn't fetch the PR any other way.
 - [ ] I read code from the checkout `path`, not from the GitHub API.
-- [ ] I ran the ponytail-review pass and its findings went in as nits.
 - [ ] Every line comment is on a line from the annotated diff, labeled blocking / nit / question.
 - [ ] The body is overall commentary only and doesn't repeat line comments.
 - [ ] `REQUEST_CHANGES` only if there's at least one `blocking`; otherwise `APPROVE`.
