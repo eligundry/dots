@@ -104,6 +104,14 @@ Note that user ranges fire the plain
 mouse key, not
 .BR StatusRight .
 .SH GHOSTTY
+.SS Middle Click
+Middle click is disabled everywhere. Ghostty sets
+.B middle-click-action = ignore
+and
+.I ~/.tmux.conf
+unbinds
+.BR MouseDown2Pane ,
+so a middle click neither pastes nor reaches the program in the pane.
 .SS Clicking Links with tmux Mouse Mode
 When tmux mouse mode is enabled, use modifier keys to bypass tmux and click links:
 .TP
