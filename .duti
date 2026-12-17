@@ -1,0 +1,64 @@
+# Default apps for Finder. Apply with: duti ~/.duti
+# Format: <bundle id> <UTI or .ext> <role>
+
+# Plain text & generic source code
+com.neovide.neovide public.plain-text all
+com.neovide.neovide public.utf8-plain-text all
+com.neovide.neovide public.source-code all
+com.neovide.neovide public.script all
+com.neovide.neovide public.shell-script all
+com.neovide.neovide public.comma-separated-values-text all
+com.neovide.neovide public.tab-separated-values-text all
+com.neovide.neovide public.json all
+com.neovide.neovide public.yaml all
+com.neovide.neovide public.xml all
+com.neovide.neovide net.daringfireball.markdown all
+com.neovide.neovide public.log all
+
+# Extensions (catches files whose UTI is dynamic or app-claimed)
+com.neovide.neovide .txt all
+com.neovide.neovide .text all
+com.neovide.neovide .md all
+com.neovide.neovide .markdown all
+com.neovide.neovide .csv all
+com.neovide.neovide .tsv all
+com.neovide.neovide .log all
+com.neovide.neovide .json all
+com.neovide.neovide .jsonc all
+com.neovide.neovide .yaml all
+com.neovide.neovide .yml all
+com.neovide.neovide .toml all
+com.neovide.neovide .ini all
+com.neovide.neovide .conf all
+com.neovide.neovide .cfg all
+com.neovide.neovide .env all
+com.neovide.neovide .xml all
+com.neovide.neovide .sh all
+com.neovide.neovide .bash all
+com.neovide.neovide .zsh all
+com.neovide.neovide .fish all
+com.neovide.neovide .lua all
+com.neovide.neovide .vim all
+com.neovide.neovide .py all
+com.neovide.neovide .rb all
+com.neovide.neovide .go all
+com.neovide.neovide .rs all
+com.neovide.neovide .c all
+com.neovide.neovide .h all
+com.neovide.neovide .cpp all
+com.neovide.neovide .hpp all
+com.neovide.neovide .java all
+com.neovide.neovide .kt all
+com.neovide.neovide .swift all
+com.neovide.neovide .js all
+com.neovide.neovide .mjs all
+com.neovide.neovide .cjs all
+com.neovide.neovide .jsx all
+com.neovide.neovide .ts all
+com.neovide.neovide .tsx all
+com.neovide.neovide .css all
+com.neovide.neovide .scss all
+com.neovide.neovide .sql all
+com.neovide.neovide .graphql all
+com.neovide.neovide .tf all
+com.neovide.neovide .dockerfile all

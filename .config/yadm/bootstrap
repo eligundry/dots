@@ -41,6 +41,12 @@ if [ "$system_type" = "Darwin" ]; then
     brew bundle --global
   fi
 
+  # Default Finder apps (plain text / code -> Neovide)
+  if command -v duti >/dev/null 2>&1 && [ -f "$HOME/.duti" ]; then
+    echo "Setting default apps with duti"
+    duti "$HOME/.duti"
+  fi
+
   # Keep Time Machine from backing up dependency directories
   if command -v asimov >/dev/null 2>&1; then
     echo "Enabling asimov service"
