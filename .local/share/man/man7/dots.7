@@ -112,6 +112,15 @@ and
 unbinds
 .BR MouseDown2Pane ,
 so a middle click neither pastes nor reaches the program in the pane.
+.SS Mouse Selection
+Selecting text with the mouse does not copy it. Ghostty sets
+.BR "copy-on-select = false" ,
+and tmux no longer copies on drag release or double/triple click; the
+selection stays highlighted in copy mode. Press
+.B y
+to copy it, or
+.B q
+to cancel.
 .SS Clicking Links with tmux Mouse Mode
 When tmux mouse mode is enabled, use modifier keys to bypass tmux and click links:
 .TP
