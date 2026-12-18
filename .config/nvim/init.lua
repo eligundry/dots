@@ -218,8 +218,9 @@ require("lazy").setup(
     },
     {
       -- Provides catppuccin-{latte,frappe,macchiato,mocha}, selected via the
-      -- `catppuccin` fish function. Loads before nvim-base16, which applies
-      -- whichever colorscheme ~/.local/share/base16-theme.lua names.
+      -- `catppuccin` fish function. These colorscheme plugins load before
+      -- nvim-base16, which applies whichever colorscheme
+      -- ~/.local/share/base16-theme.lua names.
       "catppuccin/nvim",
       name = "catppuccin",
       lazy = false,
@@ -228,6 +229,20 @@ require("lazy").setup(
         transparent_background = true,
         integrations = { gitsigns = true, nvimtree = true, telescope = true, cmp = true },
       },
+    },
+    {
+      -- `nord` colorscheme, selected via the `nord` fish function.
+      "gbprod/nord.nvim",
+      lazy = false,
+      priority = 1000,
+      opts = { transparent = true },
+    },
+    {
+      -- `dracula` colorscheme, selected via the `dracula` fish function.
+      "Mofiqul/dracula.nvim",
+      lazy = false,
+      priority = 1000,
+      opts = { transparent_bg = true },
     },
     {
       "RRethy/nvim-base16",

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Set Ghostty's macOS accent colour (AppleAccentColor, Ghostty only). The
+# accent colours the OSC 9;4 progress bar and Ghostty's native UI. macOS reads
+# it at launch, so a change only shows after Ghostty restarts. macOS only has
+# these named accents; there is no hex option.
+#
+#   ghostty-accent <graphite|red|orange|yellow|green|blue|purple|pink>
+#
+# Exit status: 0 if the accent changed, 3 if it was already set, 1 on error.
+
+domain=com.mitchellh.ghostty
+case "$1" in
+    graphite) accent=-1 ;; red) accent=0 ;; orange) accent=1 ;; yellow) accent=2 ;;
+    green) accent=3 ;; blue) accent=4 ;; purple) accent=5 ;; pink) accent=6 ;;
+    *) echo "usage: ghostty-accent <graphite|red|orange|yellow|green|blue|purple|pink>" >&2; exit 1 ;;
+esac
+
+[[ "$(defaults read "$domain" AppleAccentColor 2>/dev/null)" == "$accent" ]] && exit 3
+defaults write "$domain" AppleAccentColor -int "$accent"

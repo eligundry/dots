@@ -1,0 +1,75 @@
+#!/bin/bash
+# Quit Ghostty and reopen it with a window attached to each tmux session that
+# a Ghostty window was showing. Everything lives in tmux, so nothing is lost;
+# tabs and splits outside tmux are not restored.
+#
+#   ghostty-restart
+#
+# The work runs from the tmux server (run-shell -b), so it survives Ghostty
+# exiting even when started from a shell inside Ghostty. Log:
+# ${TMPDIR}ghostty-restart.log
+
+TMUX_BIN=${TMUX_BIN:-/opt/homebrew/bin/tmux}
+log="${TMPDIR:-/tmp/}ghostty-restart.log"
+
+if [[ -z "$GHOSTTY_RESTART_INNER" ]]; then
+    if ! "$TMUX_BIN" has-session 2>/dev/null; then
+        echo "ghostty-restart: no tmux server, so nothing to reattach; restart Ghostty yourself" >&2
+        exit 1
+    fi
+    "$TMUX_BIN" run-shell -b "GHOSTTY_RESTART_INNER=1 $(printf %q "$0") >$(printf %q "$log") 2>&1"
+    exit 0
+fi
+
+ghostty_running() { pgrep -x ghostty >/dev/null; }
+
+# Sessions shown by Ghostty clients, oldest client first (window order).
+sessions=()
+while IFS=$'\t' read -r _ tty session; do
+    sessions+=("$session")
+    "$TMUX_BIN" detach-client -t "$tty"   # shell goes idle, so quit won't ask to confirm
+done < <("$TMUX_BIN" list-clients -F '#{client_created}	#{client_tty}	#{client_session}	#{client_termname}' |
+    awk -F'\t' '$4 == "xterm-ghostty" { print $1 "\t" $2 "\t" $3 }' | sort -n)
+echo "sessions: ${sessions[*]}"
+
+if ghostty_running; then
+    osascript -e 'tell application "Ghostty" to quit'
+    for _ in {1..100}; do ghostty_running || break; sleep 0.1; done
+    if ghostty_running; then
+        echo "Ghostty did not quit (confirm dialog cancelled?); reattaching in the running instance"
+    fi
+fi
+
+relaunched=keep
+ghostty_running || { open -a Ghostty; relaunched=close; }
+for _ in {1..100}; do
+    [[ "$(osascript -e 'tell application "Ghostty" to count windows' 2>/dev/null)" -ge 1 ]] && break
+    sleep 0.1
+done
+sleep 0.5   # let restored windows settle
+
+((${#sessions[@]})) || exit 0
+
+# New window per session. After a relaunch, close the windows Ghostty opened
+# on its own (fresh shells, nothing in them).
+osascript - "$relaunched" "$TMUX_BIN" "${sessions[@]}" <<'APPLESCRIPT'
+on run argv
+    tell application "Ghostty"
+        set oldWindows to {}
+        repeat with w in windows
+            set end of oldWindows to contents of w
+        end repeat
+        repeat with i from 3 to count of argv
+            set cfg to new surface configuration
+            set command of cfg to (item 2 of argv) & " attach-session -t " & quoted form of ("=" & item i of argv)
+            new window with configuration cfg
+        end repeat
+        if item 1 of argv is "close" then
+            repeat with w in oldWindows
+                close window w
+            end repeat
+        end if
+        activate
+    end tell
+end run
+APPLESCRIPT

@@ -130,8 +130,13 @@ Open link (macOS)
 .B Shift+Cmd+Click
 Open link (alternative)
 .SS Colour Themes
-Two fish functions set the colour theme for Ghostty, Neovim (on next focus),
-tmux and Aider together. Whichever ran last wins.
+These fish functions set the colour theme for Ghostty, Neovim (on next
+focus), tmux and Aider together, and Ghostty's macOS accent colour (see
+.BR "Progress Bar Colour" ).
+Whichever ran last wins. Each is a thin wrapper around
+.BR "__theme_apply <ghostty-theme> <nvim-colorscheme> <accent>" ;
+a new theme needs a Ghostty theme file that defines palette 16\(en21 and a
+Neovim colorscheme plugin.
 .TP
 .B base16 <theme>
 Any base16 scheme in
@@ -144,10 +149,35 @@ colorscheme. The
 .I catppuccin-*
 Ghostty themes add palette colours 16\(en21 from the base16 Catppuccin schemes,
 which the tmux status bar uses.
+.TP
+.B nord <light|dark>
+Dark: Ghostty's official Nord palette and
+.BR gbprod/nord.nvim .
+Light: Ghostty's Nord Light palette and nvim-base16's
+.B base16-nord-light
+(Nord has no official light theme). Both add palette colours 16\(en21 from
+the base16 Nord schemes.
+.TP
+.B dracula
+Ghostty's official Dracula palette and
+.BR Mofiqul/dracula.nvim .
 .SS Progress Bar Colour
 The bar Ghostty draws at the top of the window while Claude Code works (OSC
-9;4) uses the macOS accent colour; Ghostty has no setting for it. Override the
-accent for Ghostty only, then quit and reopen Ghostty:
+9;4) uses the macOS accent colour; Ghostty has no setting for it.
+The theme commands set a Ghostty-only accent with
+.BR ghostty-accent :
+blue for
+.B base16
+and
+.BR nord ,
+purple for
+.B catppuccin
+and
+.BR dracula .
+macOS reads the accent only at launch, so when it changes they run
+.BR ghostty-restart ,
+which quits Ghostty and reopens a window per tmux session it was showing. To
+set it by hand:
 .PP
 .EX
 defaults write com.mitchellh.ghostty AppleAccentColor \-int 5   # purple
@@ -157,7 +187,6 @@ Values: \-1 graphite, 0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple,
 6 pink. This also recolours Ghostty's other native UI (folder icons in
 Open/Save dialogs, menu highlights, Settings controls). Undo with
 .BR "defaults delete com.mitchellh.ghostty AppleAccentColor" .
-Not set by default.
 .SH SSH
 .SS macOS Keychain Integration
 SSH keys are automatically unlocked via macOS Keychain. Configuration in
@@ -558,6 +587,17 @@ Run Codex
 .B $eli-review
 on PRs requesting my review. See
 .BR "Background Review Queues" .
+.TP
+.B ghostty-accent <graphite|red|orange|yellow|green|blue|purple|pink>
+Set Ghostty's macOS accent colour (AppleAccentColor). Only these named accents
+exist; no hex. Exits 0 if it changed, 3 if it was already set. See
+.BR "Progress Bar Colour" .
+.TP
+.B ghostty-restart
+Quit Ghostty and reopen it with one window per tmux session a Ghostty window
+was attached to. Runs from the tmux server, so it can be started inside
+Ghostty. Tabs and splits outside tmux are not restored. Logs to
+.IR $TMPDIR/ghostty-restart.log .
 .TP
 .B gh-pr-review-context [<pr> | <owner> <repo> <pr>]
 Print what a PR review needs in one call: metadata, description, unresolved
