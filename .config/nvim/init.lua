@@ -53,12 +53,28 @@ local function apply_light_theme_fixes()
   vim.api.nvim_set_hl(0, "DiffText", { bg = bg, fg = info_fg, bold = true })
 end
 
-local function set_colorscheme(colorscheme)
-  -- nvim-base16 never sets 'background', so keep it dark (as always) for those.
-  -- catppuccin sets it from the flavor, and switches flavor when it changes,
-  -- so forcing dark afterwards would turn latte into mocha.
-  if not colorscheme:match("^catppuccin") then
+local solarized_opts = { transparent = { enabled = true } }
+
+-- theme: the table ~/.local/share/base16-theme.lua returns (written by the fish
+-- theme commands): { neovim = <colorscheme>, background = ?, solarized = ? }
+local function set_colorscheme(theme)
+  local colorscheme = theme.neovim
+  -- Colorschemes that pick their flavor from 'background' (solarized) get it
+  -- from the theme file. nvim-base16 never sets 'background', so keep it dark
+  -- (as always) for those. catppuccin sets it from the flavor, and switches
+  -- flavor when it changes, so forcing dark afterwards would turn latte into mocha.
+  if theme.background then
+    vim.o.background = theme.background
+  elseif not colorscheme:match("^catppuccin") then
     vim.o.background = "dark"
+  end
+  -- solarized.nvim merges setup() into its saved config, so always pass palette
+  -- and variant, or switching back from selenized/autumn would keep them.
+  if colorscheme == "solarized" then
+    require("solarized").setup(vim.tbl_deep_extend("force", solarized_opts, {
+      palette = "solarized",
+      variant = "winter",
+    }, theme.solarized or {}))
   end
   vim.cmd.colorscheme(colorscheme)
   vim.api.nvim_set_hl(0, "Normal", { bg = "NONE", ctermbg = "NONE" })
@@ -238,6 +254,15 @@ require("lazy").setup(
       opts = { transparent = true },
     },
     {
+      -- `solarized` colorscheme, selected via the `solarized` fish function,
+      -- which also sets 'background' to pick light or dark.
+      "maxmx03/solarized.nvim",
+      lazy = false,
+      priority = 1000,
+      -- Options live in solarized_opts; set_colorscheme calls setup().
+      config = false,
+    },
+    {
       -- `dracula` colorscheme, selected via the `dracula` fish function.
       "Mofiqul/dracula.nvim",
       lazy = false,
@@ -250,19 +275,18 @@ require("lazy").setup(
       config = function()
         local local_base16_theme = require_module_by_path(vim.fn.expand("~/.local/share/base16-theme.lua"))
 
-        if local_base16_theme then
-          set_colorscheme(local_base16_theme.neovim)
-        else
-          set_colorscheme("base16-default-dark")
-        end
+        local current_theme = local_base16_theme or { neovim = "base16-default-dark" }
+        set_colorscheme(current_theme)
 
         vim.api.nvim_create_autocmd("FocusGained", {
           pattern = "*",
           callback = function()
             local updated_theme = require_module_by_path(vim.fn.expand("~/.local/share/base16-theme.lua"))
 
-            if updated_theme and updated_theme.neovim ~= vim.g.colors_name then
-              set_colorscheme(updated_theme.neovim)
+            -- Compare the whole table: solarized flavors share one colorscheme name.
+            if updated_theme and not vim.deep_equal(updated_theme, current_theme) then
+              current_theme = updated_theme
+              set_colorscheme(updated_theme)
 
               -- Refresh Lualine statusline to match updated theme
               require("lualine").setup({ theme = "auto" })

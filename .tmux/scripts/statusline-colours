@@ -1,0 +1,140 @@
+#!/bin/sh
+# Pick colours for the status bar from the active Ghostty theme and store them
+# in tmux options that ~/.tmux/statusline.conf uses:
+#   @bg_current  current tab background (see below)
+#   @alert, @bg_alert
+#                text and background of a tab whose bell rang (see below)
+#   @text_bar, @text_current, @text_accent, @text_music
+#                text on the bar, current tab, session/date and now playing
+#                (non-Spotify) blocks
+#
+# Block backgrounds are fixed palette slots (see statusline.conf), but no single
+# text slot reads well on them across themes (e.g. colour7 on colour19 is 1.3:1
+# in Nord Light). So for each block this reads the current Ghostty theme and
+# picks the candidate with the highest WCAG contrast:
+#   - palette slots 0, 7, 8, 15, 18-21 and the theme's background/foreground
+#   - if none reaches 4.5:1, near-black or near-white instead
+#
+# The current tab's background is the bar colour (colour18) blended toward the
+# theme's foreground until it is 1.6:1 against the bar: a small step that
+# looks the same in every theme. Palette slots can't do that; colour19 is
+# often ~1.1-1.4:1 (hard to spot) and colour8/colour20 often 2.5-7:1 (loud).
+#
+# The alert colour is whichever of yellow, orange and red (colour3, 16, 1)
+# reads best on the bar. Its background is the bar tinted 20% toward it, and
+# the text is that colour nudged lighter or darker just enough to reach 4.5:1
+# on the tint (yellow on a yellow tint is otherwise often under 3:1).
+#
+# Run by the theme commands (__theme_apply) and when tmux loads its config.
+# Usage: statusline-colours [theme-file]   (default: the one Ghostty uses)
+
+theme_file=$1
+if [ -z "$theme_file" ]; then
+  current=$(sed -n 's/^theme = //p' "$HOME/.config/ghostty/base16" 2>/dev/null)
+  theme_file="$HOME/.config/ghostty/themes/$current"
+fi
+[ -f "$theme_file" ] || exit 0
+
+# block option  background slot
+settings=$(awk '
+  function hex(s,   i, n) {
+    n = 0; s = tolower(s)
+    for (i = 1; i <= length(s); i++) n = n * 16 + index("0123456789abcdef", substr(s, i, 1)) - 1
+    return n
+  }
+  function chan(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ^ 2.4 }
+  function lum(c) {
+    sub(/^#/, "", c)
+    return 0.2126 * chan(hex(substr(c, 1, 2))) + 0.7152 * chan(hex(substr(c, 3, 2))) + 0.0722 * chan(hex(substr(c, 5, 2)))
+  }
+  function contrast(a, b,   x, y) { x = lum(a); y = lum(b); return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05) }
+
+  /^palette *= *[0-9]+=#/ { split($0, kv, "="); n = kv[2]; gsub(/ /, "", n); hexcol[n] = kv[3] }
+  /^background *=/ { c = $0; sub(/.*#/, "#", c); hexcol["bg"] = c }
+  /^foreground *=/ { c = $0; sub(/.*#/, "#", c); hexcol["fg"] = c }
+
+  # Colour a moved fraction t of the way from colour a to colour b
+  function mix(a, b, t,   i, out, x, y) {
+    sub(/^#/, "", a); sub(/^#/, "", b); out = "#"
+    for (i = 1; i <= 5; i += 2) {
+      x = hex(substr(a, i, 2)); y = hex(substr(b, i, 2))
+      out = out sprintf("%02x", int(x + (y - x) * t + 0.5))
+    }
+    return out
+  }
+
+  # Blend the bar toward the foreground until it is target:1 against the bar,
+  # store it as hexcol[key] and print it
+  function blend_bg(option, key, target,   lo, hi, mid, i) {
+    lo = 0; hi = 1
+    for (i = 0; i < 30; i++) {
+      mid = (lo + hi) / 2
+      if (contrast(mix(hexcol["18"], hexcol["fg"], mid), hexcol["18"]) < target) lo = mid; else hi = mid
+    }
+    hexcol[key] = mix(hexcol["18"], hexcol["fg"], hi)
+    print option, hexcol[key]
+    return key
+  }
+
+  # The slot with the most contrast against the bar
+  function best_on_bar(slots,   cands, n, i, r, best, bestr) {
+    n = split(slots, cands, " ")
+    for (i = 1; i <= n; i++) {
+      if (hexcol[cands[i]] == "") continue
+      r = contrast(hexcol[cands[i]], hexcol["18"])
+      if (r > bestr) { bestr = r; best = cands[i] }
+    }
+    return best
+  }
+
+  # fg moved toward near-black or near-white (whichever suits bg) just far
+  # enough to reach target:1 on bg
+  function nudge(fg, bg, target,   to, lo, hi, mid, i) {
+    if (contrast(fg, bg) >= target) return fg
+    to = contrast("#111111", bg) >= contrast("#f5f5f5", bg) ? "#111111" : "#f5f5f5"
+    lo = 0; hi = 1
+    for (i = 0; i < 30; i++) {
+      mid = (lo + hi) / 2
+      if (contrast(mix(fg, to, mid), bg) < target) lo = mid; else hi = mid
+    }
+    return mix(fg, to, hi)
+  }
+
+  function alert_colours(   slot, bg) {
+    slot = best_on_bar("3 16 1")
+    bg = mix(hexcol["18"], hexcol[slot], 0.2)
+    print "@bg_alert", bg
+    print "@alert", nudge(hexcol[slot], bg, 4.5)
+  }
+
+  function pick(option, bgslot,   cands, n, i, c, r, best, bestr, bg) {
+    bg = hexcol[bgslot]
+    if (bg == "") return
+    n = split("0 7 8 15 18 19 20 21 bg fg", cands, " ")
+    bestr = 0
+    for (i = 1; i <= n; i++) {
+      c = cands[i]
+      if (c == bgslot || hexcol[c] == "") continue
+      r = contrast(hexcol[c], bg)
+      if (r > bestr) { bestr = r; best = (c ~ /^[0-9]+$/) ? "colour" c : hexcol[c] }
+    }
+    if (bestr < 4.5)
+      best = contrast("#111111", bg) >= contrast("#f5f5f5", bg) ? "#111111" : "#f5f5f5"
+    print option, best
+  }
+
+  END {
+    pick("@text_bar", "18")
+    pick("@text_current", blend_bg("@bg_current", "current", 1.6))
+    pick("@text_accent", "4")
+    pick("@text_music", "2")
+    alert_colours()
+  }
+' "$theme_file")
+
+[ -n "$TMUX" ] || tmux has-session 2>/dev/null || { echo "$settings"; exit 0; }
+echo "$settings" | while read -r option value; do
+  tmux set -g "$option" "$value"
+done
+tmux refresh-client -S 2>/dev/null
+exit 0

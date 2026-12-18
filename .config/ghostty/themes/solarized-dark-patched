@@ -1,0 +1,30 @@
+# Solarized Dark Patched: Ghostty's built-in palette (from iTerm2-Color-Schemes) plus base16-style
+# colours 16-21 (from base16-solarized-dark) so tmux's colour16-21 status bar styles work.
+palette = 0=#002831
+palette = 1=#d11c24
+palette = 2=#738a05
+palette = 3=#a57706
+palette = 4=#2176c7
+palette = 5=#c61c6f
+palette = 6=#259286
+palette = 7=#eae3cb
+palette = 8=#475b62
+palette = 9=#bd3613
+palette = 10=#475b62
+palette = 11=#536870
+palette = 12=#708284
+palette = 13=#5956ba
+palette = 14=#819090
+palette = 15=#fcf4dc
+background = #001e27
+foreground = #708284
+cursor-color = #708284
+cursor-text = #002831
+selection-background = #002831
+selection-foreground = #819090
+palette = 16=#cb4b16
+palette = 17=#d33682
+palette = 18=#073642
+palette = 19=#586e75
+palette = 20=#839496
+palette = 21=#eee8d5

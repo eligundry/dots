@@ -84,6 +84,15 @@ Disable screensaver
 .B Click session name
 Open the session switcher (same as
 .BR "C-a s" )
+.SS Status Bar
+Defined in
+.IR ~/.tmux/statusline.conf ,
+which documents its layout, the palette slots it uses (16\(en21 come from
+each Ghostty theme, so the theme commands recolour it), the powerline arrows
+and how window labels are chosen. Text colours are picked per theme for
+contrast by
+.IR ~/.tmux/scripts/statusline-colours ,
+which the theme commands run.
 .SS Now Playing Widget
 The right side of the status line shows the currently playing track, via
 .IR ~/.tmux/scripts/now-playing.sh .
@@ -134,7 +143,9 @@ These fish functions set the colour theme for Ghostty, Neovim (on next
 focus), tmux and Aider together, and Ghostty's macOS accent colour (see
 .BR "Progress Bar Colour" ).
 Whichever ran last wins. Each is a thin wrapper around
-.BR "__theme_apply <ghostty-theme> <nvim-colorscheme> <accent>" ;
+.BR "__theme_apply <ghostty-theme> <nvim-colorscheme> <accent> [lua-fields]" ;
+the optional fields go into the table Neovim reads (see
+.BR solarized );
 a new theme needs a Ghostty theme file that defines palette 16\(en21 and a
 Neovim colorscheme plugin.
 .TP
@@ -158,6 +169,27 @@ Light: Ghostty's Nord Light palette and nvim-base16's
 (Nord has no official light theme). Both add palette colours 16\(en21 from
 the base16 Nord schemes.
 .TP
+.B solarized <flavor> [spring|summer|autumn|winter]
+Flavors:
+.BR dark ,
+.BR light ,
+.BR dark-high-contrast ,
+.BR dark-patched ,
+.BR darcula ,
+.BR selenized-black ,
+.BR selenized-dark ,
+.BR selenized-light ,
+.BR selenized-white .
+Ghostty uses its built-in Solarized and Selenized palettes (from
+iTerm2-Color-Schemes; Selenized White comes from base16), plus palette
+colours 16\(en21 from the base16 schemes. Neovim uses
+.BR maxmx03/solarized.nvim ,
+which takes its palette (solarized or selenized) and syntax variant (default
+.BR winter )
+from the theme file and picks light or dark from
+.BR background .
+It has no Selenized black or white, so those use nvim-base16.
+.TP
 .B dracula
 Ghostty's official Dracula palette and
 .BR Mofiqul/dracula.nvim .
@@ -173,7 +205,9 @@ and
 purple for
 .B catppuccin
 and
-.BR dracula .
+.BR dracula ,
+orange for
+.BR solarized .
 macOS reads the accent only at launch, so when it changes they run
 .BR ghostty-restart ,
 which quits Ghostty and reopens a window per tmux session it was showing. To

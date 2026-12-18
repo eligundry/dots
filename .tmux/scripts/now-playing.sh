@@ -1,14 +1,25 @@
 #!/bin/bash
+# Prints the playing track for the tmux status bar (see ~/.tmux/statusline.conf),
+# prefixed with a Nerd Font icon. statusline.conf matches the icon: the Spotify
+# logo gets a Spotify-green block, the music note the theme's green, and
+# 💿😴 (nothing playing) stays muted on the bar.
+
+# bash 3.2 (macOS) has no \u escapes, so these are UTF-8 bytes
+spotify_icon=$'\xef\x86\xbc' # U+F1BC nf-fa-spotify
+music_icon=$'\xef\x80\x81'   # U+F001 nf-fa-music
+# Icons are followed by two spaces: Ghostty lets a Nerd Font icon spread into
+# a following space cell, so with one it would touch the text.
 
 if command -v playerctl &> /dev/null; then
   allowed_players=("spotify" "rhythmbox" "clementine" "chrome")
-  format="🎶 {{artist}} - {{title}}"
-  chrome_format="🎶 {{title}}"
+  format="$music_icon  {{artist}} - {{title}}"
 
   for player in "${allowed_players[@]}"; do
     if [[ "$(playerctl -p "$player" status)" == "Playing" ]]; then
       if [[ "$player" == "chrome" ]]; then
-        format=$chrome_format
+        format="$music_icon  {{title}}"
+      elif [[ "$player" == "spotify" ]]; then
+        format="$spotify_icon  {{artist}} - {{title}}"
       fi
 
       playerctl -p "$player" metadata --format "$format"
@@ -22,11 +33,15 @@ if command -v nowplaying-cli &> /dev/null && [ "$(nowplaying-cli get-raw 2>/dev/
   if [ "$np_state" == "1" ]; then
     np_title="$(nowplaying-cli get title 2>/dev/null)"
     np_artist="$(nowplaying-cli get artist 2>/dev/null)"
+    np_icon=$music_icon
+    if [ "$(nowplaying-cli get clientBundleIdentifier 2>/dev/null)" == "com.spotify.client" ]; then
+      np_icon=$spotify_icon
+    fi
     if [ -n "$np_title" ] && [ "$np_title" != "null" ]; then
       if [ -n "$np_artist" ] && [ "$np_artist" != "null" ]; then
-        echo "🎶 ${np_artist:0:30} - ${np_title:0:30}"
+        echo "$np_icon  ${np_artist:0:30} - ${np_title:0:30}"
       else
-        echo "🎶 ${np_title:0:60}"
+        echo "$np_icon  ${np_title:0:60}"
       fi
       exit
     fi
@@ -38,14 +53,14 @@ if command -v osascript &> /dev/null; then
   spotify_output="$(osascript "$HOME/.tmux/scripts/spotify.applescript" 2>/dev/null)"
   spotify_is_running="$(echo "$spotify_output" | jq 'has("error") | not')"
   if [ "$spotify_is_running" == "true" ]; then
-    echo "$spotify_output" | jq -r '"💿 \(.name[0:30]) - \(.artist[0:30])"'
+    echo "$spotify_output" | jq -r --arg icon "$spotify_icon" '"\($icon)  \(.artist[0:30]) - \(.name[0:30])"'
     exit
   fi
 
   # Check Chrome tabs on music sites
   chrome_title="$(osascript "$HOME/.tmux/scripts/chrome-now-playing.js" 2>/dev/null)"
   if [ -n "$chrome_title" ]; then
-    echo "🎶 ${chrome_title:0:60}"
+    echo "$music_icon  ${chrome_title:0:60}"
     exit
   fi
 fi
