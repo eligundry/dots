@@ -518,6 +518,27 @@ in the tmux session
 unless that job is already running. See
 .BR "Background Review Queues" .
 .TP
+.B brew yadm-install [brew install flags] <name>...
+.RB ( ~/.local/bin/brew-yadm-install )
+Run
+.B brew install
+then add each installed formula or cask to the global Brewfile with
+.BR "brew bundle add --global" .
+Formula vs. cask is read from what got installed, so it resolves names the way
+.B brew install
+does; tap-qualified names also add their tap, and existing entries are skipped.
+.TP
+.B brew yadm-uninstall [brew uninstall flags] <name>...
+.RB ( ~/.local/bin/brew-yadm-uninstall )
+Run
+.B brew uninstall
+then remove each package that is no longer installed from the global Brewfile
+with
+.BR "brew bundle remove --global" ,
+including its description comment. Bare names match tap-qualified entries, and
+a tap is removed once nothing left in the Brewfile comes from it. Packages brew
+refused to uninstall stay in the Brewfile.
+.TP
 .B claude-focus-pane <pane-id>
 Bring a tmux pane to the front: the Ghostty window and tab holding a tmux
 client (matched by tty through Ghostty's AppleScript), then the pane's session,

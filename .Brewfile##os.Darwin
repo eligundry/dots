@@ -85,3 +85,5 @@ cask "keepingyouawake"
 brew "terminal-notifier"
 # Voice-to-text dictation with AI-powered auto-editing
 cask "wispr-flow"
+# Command-line interface for 1Password
+cask "1password-cli"
