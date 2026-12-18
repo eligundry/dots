@@ -599,6 +599,18 @@ was attached to. Runs from the tmux server, so it can be started inside
 Ghostty. Tabs and splits outside tmux are not restored. Logs to
 .IR $TMPDIR/ghostty-restart.log .
 .TP
+.B gh-pr-link
+Print the current branch's PR as a
+.B #123
+OSC 8 hyperlink, for the
+.B custom.claude_pr
+starship module in the Claude Code statusline. Cmd-Shift-click it in Ghostty
+to open the PR. Answers from a cache in
+.I ~/.cache/gh-pr-link
+and refreshes it in the background once it is older than
+.B $GH_PR_LINK_TTL
+seconds (default 60), so a new PR shows up a render or two later.
+.TP
 .B gh-pr-review-context [<pr> | <owner> <repo> <pr>]
 Print what a PR review needs in one call: metadata, description, unresolved
 review threads, a local checkout (via

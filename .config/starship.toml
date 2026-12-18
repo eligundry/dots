@@ -8,7 +8,7 @@ format = "$username$hostname$localip$shlvl$singularity$kubernetes$nats$directory
 # Statusline profile for Claude Code (`starship statusline claude-code`).
 # Uses $vcs rather than the default profile's $git_branch, which is disabled below.
 [profiles]
-claude-code = "$claude_model${custom.claude_dir}$vcs$claude_context$claude_cost"
+claude-code = "$claude_model${custom.claude_dir}$vcs${custom.claude_pr}$claude_context$claude_cost"
 
 # --- unified VCS ------------------------------------------------------------
 # The vcs module delegates to the git_*/hg_*/etc. modules listed in its
@@ -126,6 +126,18 @@ printf '%s' "$PWD" | sed "s|^$HOME|~|" |
             print out}'
 '''
 style = "bold cyan"
+format = "[$output]($style) "
+
+# The current branch's PR as a clickable "#123" (OSC 8 link; Cmd-Shift-click in
+# Ghostty). gh-pr-link answers from a cache and refreshes it in the background,
+# so the statusline never waits on gh. Gated like claude_dir above.
+[custom.claude_pr]
+description = "Current branch's GitHub PR, as a hyperlink"
+shell = ["/bin/sh"]
+require_repo = true
+when = 'test -n "$STARSHIP_CLAUDE_STATUSLINE"'
+command = "gh-pr-link"
+style = "bold purple"
 format = "[$output]($style) "
 
 [docker_context]

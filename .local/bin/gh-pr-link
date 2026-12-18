@@ -1,0 +1,46 @@
+#!/bin/sh
+# Print the current branch's GitHub PR as an OSC 8 hyperlink ("#123" that opens
+# the PR), or nothing when the branch has no PR. Used by the claude_pr custom
+# module in starship.toml for Claude Code's statusline; Cmd-Shift-click it in
+# Ghostty (Shift gets past Claude Code's mouse capture) to open the PR.
+#
+# `gh pr view` takes ~0.5s, longer than starship's command_timeout, so this
+# only ever prints from a cache and refreshes it in the background when it is
+# older than $GH_PR_LINK_TTL seconds (default 60). A new branch shows nothing
+# until the first lookup lands, a render or two later.
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
+gitdir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
+
+dir=${XDG_CACHE_HOME:-$HOME/.cache}/gh-pr-link
+key=$(printf '%s\n%s' "$gitdir" "$branch" | shasum | cut -c1-16)
+cache=$dir/$key
+ttl=${GH_PR_LINK_TTL:-60}
+
+stale=1
+if [ -f "$cache" ]; then
+  age=$(($(date +%s) - $(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache")))
+  [ "$age" -lt "$ttl" ] && stale=
+fi
+
+# mkdir is the lock, so concurrent renders start one lookup between them; a lock
+# left by a killed lookup is cleared after 2 minutes.
+if [ -n "$stale" ] && command -v gh >/dev/null; then
+  mkdir -p "$dir"
+  lock=$cache.lock
+  if [ -d "$lock" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +2)" ]; then
+    rmdir "$lock"
+  fi
+  if mkdir "$lock" 2>/dev/null; then
+    (
+      out=$(gh pr view "$branch" --json number,url --jq '"\(.number) \(.url)"' 2>/dev/null)
+      printf '%s\n' "$out" >"$cache.$$" && mv "$cache.$$" "$cache"
+      rmdir "$lock"
+    ) </dev/null >/dev/null 2>&1 &
+  fi
+fi
+
+[ -s "$cache" ] || exit 0
+read -r number url <"$cache"
+[ -n "$url" ] || exit 0
+printf '\033]8;;%s\033\\#%s\033]8;;\033\\' "$url" "$number"
