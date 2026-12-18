@@ -1,0 +1,60 @@
+#!/bin/sh
+# Shim in front of the real starship, so every shell's prompt (and Claude Code's
+# statusline) shows the yadm repo when $PWD is $HOME. Only the starship process
+# gets the yadm environment; nothing is exported to the shell itself.
+#
+# In $HOME it runs starship with:
+#   GIT_DIR/GIT_WORK_TREE  -> the yadm repo, so vcs/git_status see the dotfiles
+#   STARSHIP_CONFIG        -> a copy of starship.toml whose git_branch shows a
+#                             fixed terminal icon in place of the branch (yadm
+#                             is always on main). Rebuilt whenever starship.toml
+#                             is newer, so starship.toml stays the only file to
+#                             edit, but it must not set git_branch.format or
+#                             .symbol itself, or the copy gets duplicate keys.
+#
+# `starship init <shell>` output embeds the absolute path of the binary, so the
+# shim rewrites it to point back here; otherwise prompts would skip the shim.
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+
+# The real starship: the first one on PATH that is not this shim.
+real=
+IFS=:
+for dir in $PATH; do
+  [ -x "$dir/starship" ] || continue
+  [ "$(cd "$dir" 2>/dev/null && pwd)/starship" = "$self" ] && continue
+  real=$dir/starship
+  break
+done
+unset IFS
+if [ -z "$real" ]; then
+  echo "starship shim: no real starship found on PATH" >&2
+  exit 127
+fi
+
+if [ "$1" = init ]; then
+  # Full init, so no second `starship init` runs through the real path.
+  "$real" "$@" --print-full-init | sed "s|$real|$self|g"
+  exit
+fi
+
+if [ "$PWD" = "$HOME" ]; then
+  yadm_repo=${XDG_DATA_HOME:-$HOME/.local/share}/yadm/repo.git
+  src=${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml
+  cfg=${XDG_CACHE_HOME:-$HOME/.cache}/starship/yadm.toml
+
+  if [ -d "$yadm_repo" ] && [ -f "$src" ]; then
+    if [ ! -f "$cfg" ] || [ "$src" -nt "$cfg" ]; then
+      mkdir -p "$(dirname "$cfg")"
+      icon=$(printf '\357\222\211') # U+F489 nf-oct-terminal
+      tmp=$cfg.$$
+      sed "/^\[git_branch\]\$/a\\
+format = \"on [\$symbol](\$style) \"\\
+symbol = \"$icon\"
+" "$src" >"$tmp" && mv "$tmp" "$cfg"
+    fi
+    export GIT_DIR="$yadm_repo" GIT_WORK_TREE="$HOME" STARSHIP_CONFIG="$cfg"
+  fi
+fi
+
+exec "$real" "$@"

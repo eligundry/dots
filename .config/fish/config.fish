@@ -9,7 +9,8 @@ set -q MANPATH; or set -gx MANPATH ''
 contains -- ~/.local/share/man $MANPATH; or set -gx MANPATH ~/.local/share/man $MANPATH
 
 if status is-interactive
-  # Starship for prompt
+  # Starship for prompt. ~/.local/bin/starship is a shim that shows the yadm
+  # repo in $HOME; see the comment at its top.
   starship init fish | source
 
   # Gotta have vi mode

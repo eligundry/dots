@@ -568,6 +568,22 @@ for the JSON format.
 .B fix-video-audio <input> [output]
 Fix screen recordings (e.g. BetterCapture) that play silently in QuickTime. They often have several audio tracks, and QuickTime only plays the first one, which is usually silent system audio. The script drops silent tracks and keeps the audible one without re-encoding. If more than one track is audible, it mixes them into one. Output defaults to
 .IR <input>_fixed.<ext> .
+.TP
+.B starship
+Shim in front of the real
+.BR starship ,
+picked up by every shell's
+.B starship init
+and by the Claude Code statusline. When
+.B $PWD
+is
+.BR $HOME ,
+it runs starship against the yadm repo and shows a terminal icon where the
+branch would be. Nothing is exported to the shell, so a plain
+.B git
+in
+.B ~
+is unaffected.
 .SH FILES
 .TP
 .I ~/.tmux.conf
