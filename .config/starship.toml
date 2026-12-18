@@ -138,7 +138,9 @@ require_repo = true
 when = 'test -n "$STARSHIP_CLAUDE_STATUSLINE"'
 command = "gh-pr-link"
 style = "bold purple"
-format = "[$output]($style) "
+# No space after $output: gh-pr-link prints its own (inside the link, since
+# starship trims output), so the module takes no room when there is no PR.
+format = "[$output]($style)"
 
 [docker_context]
 format = '$symbol'

@@ -43,4 +43,4 @@ fi
 [ -s "$cache" ] || exit 0
 read -r number url <"$cache"
 [ -n "$url" ] || exit 0
-printf '\033]8;;%s\033\\#%s\033]8;;\033\\' "$url" "$number"
+printf '\033]8;;%s\033\\#%s \033]8;;\033\\' "$url" "$number"
