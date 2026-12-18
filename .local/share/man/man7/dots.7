@@ -146,7 +146,7 @@ working it steps
 and
 .B @claude_pulse
 about 7 times a second and redraws the status line; otherwise it checks once
-a second. tmux's status-interval is untouched.
+a second. It drives its own redraws, separate from status-interval.
 .PP
 If a window keeps pulsing after Claude has stopped (e.g. it was killed before
 its Stop hook ran), clear it:
@@ -158,7 +158,8 @@ tmux set -pu -t <session>:<window> @claude_working
 The right side of the status line shows the currently playing track, via
 .IR ~/.tmux/scripts/now-playing.sh .
 It checks playerctl (Linux), then nowplaying-cli, then Spotify and Chrome
-music tabs via AppleScript. Its output starts with a Nerd Font icon, which
+music tabs via AppleScript. It refreshes every second (status-interval 1).
+Its output starts with a Nerd Font icon, which
 picks the colours:
 .TP
 .B Spotify
