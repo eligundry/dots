@@ -1,0 +1,54 @@
+#!/bin/sh
+# Animates Claude Code's ✳ in the tmux status bar while Claude is working.
+#
+# While any pane has @claude_working set (by ~/.claude/hooks/tmux-working.sh),
+# this steps two global options in sync, ~7 times a second, and redraws the
+# status line of every client:
+#   @claude_glyph  Claude Code's spinner: · ✢ ✳ ✶ ✻ ✽ and back
+#   @claude_pulse  the colours in @claude_pulse_frames (set per theme by
+#                  ~/.tmux/scripts/statusline-colours): orange, dimming, back
+# When nothing is working it only checks once a second. tmux's status-interval
+# is left alone, so #() jobs like now-playing.sh don't run any more often.
+#
+# Started by ~/.tmux/statusline.conf; a pid file (keyed on the server's
+# socket) keeps it to one copy per server, and it exits when the server does.
+
+# One pid file per tmux server (run-shell sets $TMUX to "socket,pid,session")
+socket=$(tmux display -p '#{socket_path}' 2>/dev/null)
+pidfile="${TMPDIR:-/tmp}/tmux-claude-pulse-$(echo "$socket" | cksum | cut -d' ' -f1).pid"
+if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+  exit 0
+fi
+echo $$ >"$pidfile"
+trap 'rm -f "$pidfile"' EXIT
+
+glyphs="· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢"
+frame=0
+
+while tmux has-session 2>/dev/null; do
+  if [ -z "$(tmux list-panes -a -f '#{==:#{@claude_working},1}' -F 1)" ]; then
+    sleep 1
+    continue
+  fi
+
+  # Field frame+1 of each list (both have 10 entries)
+  set -- $glyphs
+  shift $frame
+  glyph=$1
+  set -- $(tmux show -gv @claude_pulse_frames 2>/dev/null)
+  if [ $# -ge 10 ]; then
+    shift $frame
+    colour=$1
+  else
+    colour="#d77757"
+  fi
+
+  cmd="set -g @claude_glyph '$glyph' \\; set -g @claude_pulse '$colour'"
+  for client in $(tmux list-clients -F '#{client_name}'); do
+    cmd="$cmd \\; refresh-client -S -t '$client'"
+  done
+  eval "tmux $cmd" 2>/dev/null
+
+  frame=$(( (frame + 1) % 10 ))
+  sleep 0.14
+done

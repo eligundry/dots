@@ -87,17 +87,89 @@ Open the session switcher (same as
 .SS Status Bar
 Defined in
 .IR ~/.tmux/statusline.conf ,
-which documents its layout, the palette slots it uses (16\(en21 come from
-each Ghostty theme, so the theme commands recolour it), the powerline arrows
-and how window labels are chosen. Text colours are picked per theme for
-contrast by
+which documents its layout, palette slots, powerline arrows and window labels
+in comments. Left to right:
+.TP
+.B Session
+Session name on the accent colour. Click it to open the session switcher.
+.TP
+.B Tabs
+Window number and label: the directory name at a fish prompt, Claude Code's
+task title in a Claude window, otherwise the command. The current tab sits on
+a slightly lighter (or, in light themes, darker) block with arrows.
+.TP
+.B Alert
+A background window that rang the bell (Claude Code's notify hook does this)
+gets a tinted block with arrows and bold yellow, orange or red text with a
+bell icon, until you visit it.
+.TP
+.B Claude
+A Claude window's \[u2733] is Claude orange. While Claude is working it
+animates through Claude Code's spinner (\[u00B7] \[u2722] \[u2733] \[u2736]
+\[u273B] \[u273D]) and pulses.
+.TP
+.B Now playing
+See
+.BR "Now Playing Widget" .
+.TP
+.B Date and time
+On the accent colour, at the right edge.
+.PP
+Colours are palette slots, so the theme commands recolour the bar (see
+.BR "Colour Themes" ).
+Anything a slot can't do per theme is computed by
 .IR ~/.tmux/scripts/statusline-colours ,
-which the theme commands run.
+which the theme commands and tmux's config run: text colours (the
+highest-contrast candidate, at least 4.5:1, else near-black or near-white),
+the current tab (the bar blended toward the foreground to 1.6:1), the alert
+tint and text, and Claude orange with its pulse frames. Run it by hand to
+re-pick; with a theme file as its argument and no tmux it prints the values.
+.PP
+The Claude animation:
+.TP
+.I ~/.claude/hooks/tmux-working.sh
+Claude Code hook (UserPromptSubmit, PostToolUse, Stop, StopFailure,
+Notification, PermissionRequest, SessionEnd, and PreToolUse for
+AskUserQuestion) that sets or clears the pane option
+.B @claude_working
+on the pane Claude runs in. Claude Code's own OSC 9;4 progress (Ghostty's
+title bar) goes through tmux passthrough, so tmux's
+.B #{pane_pb_state}
+never sees it. Running sessions only pick up new hooks after a restart or
+review in
+.BR /hooks .
+.TP
+.I ~/.tmux/scripts/claude-pulse
+Started by the status bar config, one copy per tmux server. While any pane is
+working it steps
+.B @claude_glyph
+and
+.B @claude_pulse
+about 7 times a second and redraws the status line; otherwise it checks once
+a second. tmux's status-interval is untouched.
+.PP
+If a window keeps pulsing after Claude has stopped (e.g. it was killed before
+its Stop hook ran), clear it:
+.PP
+.EX
+tmux set -pu -t <session>:<window> @claude_working
+.EE
 .SS Now Playing Widget
 The right side of the status line shows the currently playing track, via
 .IR ~/.tmux/scripts/now-playing.sh .
 It checks playerctl (Linux), then nowplaying-cli, then Spotify and Chrome
-music tabs via AppleScript.
+music tabs via AppleScript. Its output starts with a Nerd Font icon, which
+picks the colours:
+.TP
+.B Spotify
+Spotify logo on Spotify green (#1DB954).
+.TP
+.B Other players
+Music note on the theme's green.
+.TP
+.B Nothing playing
+\[u1F4BF]\[u1F634] in muted text on the bar.
+.PP
 .TP
 .B Click
 Focus the app that is playing (Spotify, or the Chrome tab on a music site)

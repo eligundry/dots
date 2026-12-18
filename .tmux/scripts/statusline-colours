@@ -4,6 +4,8 @@
 #   @bg_current  current tab background (see below)
 #   @alert, @bg_alert
 #                text and background of a tab whose bell rang (see below)
+#   @claude_orange, @claude_pulse_frames
+#                Claude Code's ✳ in window labels (see below)
 #   @text_bar, @text_current, @text_accent, @text_music
 #                text on the bar, current tab, session/date and now playing
 #                (non-Spotify) blocks
@@ -24,6 +26,11 @@
 # reads best on the bar. Its background is the bar tinted 20% toward it, and
 # the text is that colour nudged lighter or darker just enough to reach 4.5:1
 # on the tint (yellow on a yellow tint is otherwise often under 3:1).
+#
+# Claude orange is Claude Code's #d77757, nudged lighter or darker if needed to
+# reach 3:1 on the bar. The pulse frames (10, one cycle) run from that orange
+# down toward the bar and back; ~/.tmux/scripts/claude-pulse steps through
+# them while Claude works.
 #
 # Run by the theme commands (__theme_apply) and when tmux loads its config.
 # Usage: statusline-colours [theme-file]   (default: the one Ghostty uses)
@@ -100,6 +107,17 @@ settings=$(awk '
     return mix(fg, to, hi)
   }
 
+  function claude_colours(   orange, frames, i, t) {
+    orange = nudge("#d77757", hexcol["18"], 3)
+    print "@claude_orange", orange
+    # 1 at frame 0, 0.3 at frame 5: a cosine breath
+    for (i = 0; i < 10; i++) {
+      t = 0.65 + 0.35 * cos(i * 3.14159265 / 5)
+      frames = frames (i ? " " : "") mix(hexcol["18"], orange, t)
+    }
+    print "@claude_pulse_frames", frames
+  }
+
   function alert_colours(   slot, bg) {
     slot = best_on_bar("3 16 1")
     bg = mix(hexcol["18"], hexcol[slot], 0.2)
@@ -129,11 +147,12 @@ settings=$(awk '
     pick("@text_accent", "4")
     pick("@text_music", "2")
     alert_colours()
+    claude_colours()
   }
 ' "$theme_file")
 
 [ -n "$TMUX" ] || tmux has-session 2>/dev/null || { echo "$settings"; exit 0; }
-echo "$settings" | while read -r option value; do
+echo "$settings" | while IFS=' ' read -r option value; do
   tmux set -g "$option" "$value"
 done
 tmux refresh-client -S 2>/dev/null

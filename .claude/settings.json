@@ -32,6 +32,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -46,6 +50,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -56,6 +64,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -70,6 +82,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -84,6 +100,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -97,6 +117,14 @@
             "command": "/Users/eligundry/.claude/hooks/needs-you.sh"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
+          }
+        ]
       }
     ],
     "PermissionRequest": [
@@ -105,6 +133,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
@@ -115,6 +147,10 @@
           {
             "type": "command",
             "command": "/Users/eligundry/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/eligundry/.claude/hooks/tmux-working.sh"
           }
         ]
       }
