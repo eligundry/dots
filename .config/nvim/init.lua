@@ -4,7 +4,10 @@ local function t(str)
 end
 
 local function update_hl(group, tbl)
-  local old_hl = vim.api.nvim_get_hl_by_name(group, true)
+  -- nvim_get_hl returns {} for groups the colorscheme doesn't define (e.g. the
+  -- legacy TS* groups under catppuccin), where nvim_get_hl_by_name would throw.
+  -- link = false resolves links to the effective attributes, like before.
+  local old_hl = vim.api.nvim_get_hl(0, { name = group, link = false })
   local new_hl = vim.tbl_extend("force", old_hl, tbl)
   vim.api.nvim_set_hl(0, group, new_hl)
 end
@@ -51,6 +54,12 @@ local function apply_light_theme_fixes()
 end
 
 local function set_colorscheme(colorscheme)
+  -- nvim-base16 never sets 'background', so keep it dark (as always) for those.
+  -- catppuccin sets it from the flavor, and switches flavor when it changes,
+  -- so forcing dark afterwards would turn latte into mocha.
+  if not colorscheme:match("^catppuccin") then
+    vim.o.background = "dark"
+  end
   vim.cmd.colorscheme(colorscheme)
   vim.api.nvim_set_hl(0, "Normal", { bg = "NONE", ctermbg = "NONE" })
   vim.api.nvim_set_hl(0, "NormalNC", { bg = "NONE", ctermbg = "NONE" })
@@ -206,6 +215,19 @@ require("lazy").setup(
           end,
         })
       end,
+    },
+    {
+      -- Provides catppuccin-{latte,frappe,macchiato,mocha}, selected via the
+      -- `catppuccin` fish function. Loads before nvim-base16, which applies
+      -- whichever colorscheme ~/.local/share/base16-theme.lua names.
+      "catppuccin/nvim",
+      name = "catppuccin",
+      lazy = false,
+      priority = 1000,
+      opts = {
+        transparent_background = true,
+        integrations = { gitsigns = true, nvimtree = true, telescope = true, cmp = true },
+      },
     },
     {
       "RRethy/nvim-base16",
@@ -1478,7 +1500,7 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "BufNewFile" }, {
 -- https://www.youtube.com/watch?v=bZ6b5ghZZN0
 vim.cmd("set t_Co=256") -- 256 color support in terminal
 vim.opt.termguicolors = true
-vim.opt.background = "dark" -- I like a dark background
+-- 'background' is set in set_colorscheme(), which runs before this
 
 -- Don't make my terminal less transparent
 -- NormalNC targets unfocused splits

@@ -2,10 +2,11 @@ function set_aider_theme_vars --description "Set Aider environment variables bas
   # Get the current theme name from the base16 config file
   if test -f "$HOME/.config/ghostty/base16"
     set -l theme_line (cat "$HOME/.config/ghostty/base16")
-    set -l theme (string replace "theme = base16-" "" $theme_line)
-    
+    # e.g. base16-google-light or catppuccin-mocha
+    set -l theme (string replace "theme = " "" $theme_line)
+
     # Parse the theme file to get actual colors
-    set -l theme_file "$HOME/.config/ghostty/themes/base16-$theme"
+    set -l theme_file "$HOME/.config/ghostty/themes/$theme"
     
     # Check if theme file exists
     if not test -f "$theme_file"
@@ -37,7 +38,7 @@ function set_aider_theme_vars --description "Set Aider environment variables bas
     set -l base0F (grep "^palette = 17=" "$theme_file" | cut -d'=' -f3) # Brown
     
     # Set dark mode based on theme name
-    if string match -q "*light*" $theme
+    if string match -q -r 'light|latte' $theme
         set -gx AIDER_DARK_MODE "false"
     else
         # Default to dark mode for most themes

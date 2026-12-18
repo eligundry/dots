@@ -27,11 +27,5 @@ function base16 --description "Set base16 theme for shell and ghostty"
   return 0
 end
 
-# Add completions from ghostty themes directory
-complete -c base16 -f -a "(
-  if test -d ~/.config/ghostty/themes
-    find ~/.config/ghostty/themes -type f -name \"base16-*\" | \
-    sed -e 's|.*/base16-||' | \
-    sort
-  end
-)"
+# Complete theme names, hinting light/dark and the current theme
+complete -c base16 -f -a "(__ghostty_theme_hints base16-)"

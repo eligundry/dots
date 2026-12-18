@@ -129,6 +129,21 @@ Open link (macOS)
 .TP
 .B Shift+Cmd+Click
 Open link (alternative)
+.SS Colour Themes
+Two fish functions set the colour theme for Ghostty, Neovim (on next focus),
+tmux and Aider together. Whichever ran last wins.
+.TP
+.B base16 <theme>
+Any base16 scheme in
+.IR ~/.config/ghostty/themes/base16-* .
+.TP
+.B catppuccin <latte|frappe|macchiato|mocha>
+Catppuccin's official Ghostty palette and the
+.B catppuccin/nvim
+colorscheme. The
+.I catppuccin-*
+Ghostty themes add palette colours 16\(en21 from the base16 Catppuccin schemes,
+which the tmux status bar uses.
 .SH SSH
 .SS macOS Keychain Integration
 SSH keys are automatically unlocked via macOS Keychain. Configuration in
