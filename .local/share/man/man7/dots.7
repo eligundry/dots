@@ -144,6 +144,20 @@ colorscheme. The
 .I catppuccin-*
 Ghostty themes add palette colours 16\(en21 from the base16 Catppuccin schemes,
 which the tmux status bar uses.
+.SS Progress Bar Colour
+The bar Ghostty draws at the top of the window while Claude Code works (OSC
+9;4) uses the macOS accent colour; Ghostty has no setting for it. Override the
+accent for Ghostty only, then quit and reopen Ghostty:
+.PP
+.EX
+defaults write com.mitchellh.ghostty AppleAccentColor \-int 5   # purple
+.EE
+.PP
+Values: \-1 graphite, 0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple,
+6 pink. This also recolours Ghostty's other native UI (folder icons in
+Open/Save dialogs, menu highlights, Settings controls). Undo with
+.BR "defaults delete com.mitchellh.ghostty AppleAccentColor" .
+Not set by default.
 .SH SSH
 .SS macOS Keychain Integration
 SSH keys are automatically unlocked via macOS Keychain. Configuration in
