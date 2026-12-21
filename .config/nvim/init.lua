@@ -458,6 +458,21 @@ require("lazy").setup(
       branch = "main",
       build = ":TSUpdate",
       config = function()
+        -- nvim-treesitter dropped tmux because upstream moved the generated
+        -- parser.c to the `main` branch; register it ourselves.
+        vim.api.nvim_create_autocmd("User", {
+          pattern = "TSUpdate",
+          callback = function()
+            require("nvim-treesitter.parsers").tmux = {
+              install_info = {
+                url = "https://github.com/Freed-Wu/tree-sitter-tmux",
+                branch = "main",
+                queries = "queries",
+              },
+            }
+          end,
+        })
+
         require("nvim-treesitter").setup()
         require("nvim-treesitter").install({
           "astro",
@@ -469,6 +484,7 @@ require("lazy").setup(
           "go",
           "gomod",
           "gosum",
+          "graphql",
           "html",
           "http",
           "ini",
