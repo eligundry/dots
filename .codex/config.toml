@@ -19,6 +19,9 @@ trust_level = "trusted"
 [projects."/Users/eligundry/Code/edp"]
 trust_level = "trusted"
 
+[projects."/Users/eligundry/Code/handspring-factory"]
+trust_level = "trusted"
+
 [desktop]
 followUpQueueMode = "steer"
 conversationDetailMode = "STEPS_COMMANDS"
