@@ -158,8 +158,14 @@ tmux set -pu -t <session>:<window> @claude_working
 The right side of the status line shows the currently playing track, via
 .IR ~/.tmux/scripts/now-playing.sh .
 It checks playerctl (Linux), then nowplaying-cli, then Spotify and Chrome
-music tabs via AppleScript. It refreshes every second (status-interval 1).
-Its output starts with a Nerd Font icon, which
+music tabs via AppleScript.
+.I ~/.tmux/scripts/now-playing-listener
+(started by
+.IR ~/.tmux/statusline.conf )
+re-runs it as soon as media-control reports a track change or play/pause,
+and once a second otherwise, and stores the result in
+.BR @now_playing .
+The output starts with a Nerd Font icon, which
 picks the colours:
 .TP
 .B Spotify

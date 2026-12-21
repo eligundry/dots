@@ -1,0 +1,53 @@
+#!/bin/bash
+# Keeps @now_playing (shown by ~/.tmux/statusline.conf) set to the output of
+# ~/.tmux/scripts/now-playing.sh.
+#
+# The script re-runs as soon as `media-control stream` reports a change to
+# macOS's now playing info (track change, play/pause), so the status bar
+# updates straight away. It also re-runs once a second for what media-control
+# doesn't see (Chrome tabs, playerctl on Linux) and when media-control isn't
+# installed. Clients are only redrawn when the text changes.
+#
+# Started by ~/.tmux/statusline.conf; a pid file (keyed on the server's
+# socket) keeps it to one copy per server. Starting it again replaces the
+# running copy, so re-sourcing the config picks up edits to this file. It
+# exits when the server does.
+
+socket=$(tmux display -p '#{socket_path}' 2>/dev/null)
+pidfile="${TMPDIR:-/tmp}/tmux-now-playing-$(echo "$socket" | cksum | cut -d' ' -f1).pid"
+if [ -f "$pidfile" ]; then
+  kill "$(cat "$pidfile")" 2>/dev/null
+fi
+echo $$ >"$pidfile"
+# Stop media-control with us, and only remove the pid file if it's still ours
+trap 'pkill -P $$ 2>/dev/null; [ "$(cat "$pidfile" 2>/dev/null)" = $$ ] && rm -f "$pidfile"' EXIT
+trap 'exit' TERM INT HUP
+
+if command -v media-control >/dev/null 2>&1; then
+  exec 3< <(exec media-control stream)
+else
+  exec 3</dev/null
+fi
+
+last=""
+while tmux has-session 2>/dev/null; do
+  out="$("$HOME/.tmux/scripts/now-playing.sh" 2>/dev/null)"
+  # Track names are shown as-is: a # would start a tmux style like #[...]
+  out="${out//#/##}"
+  if [ "$out" != "$last" ]; then
+    last="$out"
+    cmd=(set -g @now_playing "$out")
+    for client in $(tmux list-clients -F '#{client_name}'); do
+      cmd+=(\; refresh-client -S -t "$client")
+    done
+    tmux "${cmd[@]}" 2>/dev/null
+  fi
+
+  # Wait up to a second for a change. A read that fails without timing out
+  # (exit status <= 128) means the stream ended, so fall back to polling.
+  IFS= read -r -t 1 -u 3 _
+  rc=$?
+  if [ $rc -gt 0 ] && [ $rc -le 128 ]; then
+    sleep 1
+  fi
+done

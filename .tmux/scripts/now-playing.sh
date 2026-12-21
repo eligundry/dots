@@ -28,13 +28,15 @@ if command -v playerctl &> /dev/null; then
   done
 fi
 
-if command -v nowplaying-cli &> /dev/null && [ "$(nowplaying-cli get-raw 2>/dev/null)" != "(null)" ]; then
-  np_state="$(nowplaying-cli get playbackRate 2>/dev/null)"
+if command -v nowplaying-cli &> /dev/null; then
+  # One call for every field (one line each): each nowplaying-cli run costs
+  # ~90ms, and this script re-runs every second. With no session the fields
+  # come back as "null".
+  { read -r np_state; read -r np_title; read -r np_artist; read -r np_bundle; } \
+    < <(nowplaying-cli get playbackRate title artist clientBundleIdentifier 2>/dev/null)
   if [ "$np_state" == "1" ]; then
-    np_title="$(nowplaying-cli get title 2>/dev/null)"
-    np_artist="$(nowplaying-cli get artist 2>/dev/null)"
     np_icon=$music_icon
-    if [ "$(nowplaying-cli get clientBundleIdentifier 2>/dev/null)" == "com.spotify.client" ]; then
+    if [ "$np_bundle" == "com.spotify.client" ]; then
       np_icon=$spotify_icon
     fi
     if [ -n "$np_title" ] && [ "$np_title" != "null" ]; then
