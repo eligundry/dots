@@ -34,11 +34,11 @@ if command -v nowplaying-cli &> /dev/null; then
   # come back as "null".
   { read -r np_state; read -r np_title; read -r np_artist; read -r np_bundle; } \
     < <(nowplaying-cli get playbackRate title artist clientBundleIdentifier 2>/dev/null)
-  if [ "$np_state" == "1" ]; then
+  # Spotify's now playing info can't be trusted: it reports a playbackRate of 0
+  # while playing, no artist, and "Title • Artist" as the title. Spotify is
+  # read with AppleScript below instead.
+  if [ "$np_state" == "1" ] && [ "$np_bundle" != "com.spotify.client" ]; then
     np_icon=$music_icon
-    if [ "$np_bundle" == "com.spotify.client" ]; then
-      np_icon=$spotify_icon
-    fi
     if [ -n "$np_title" ] && [ "$np_title" != "null" ]; then
       if [ -n "$np_artist" ] && [ "$np_artist" != "null" ]; then
         echo "$np_icon  ${np_artist:0:30} - ${np_title:0:30}"
@@ -53,8 +53,8 @@ fi
 if command -v osascript &> /dev/null; then
   # Check Spotify
   spotify_output="$(osascript "$HOME/.tmux/scripts/spotify.applescript" 2>/dev/null)"
-  spotify_is_running="$(echo "$spotify_output" | jq 'has("error") | not')"
-  if [ "$spotify_is_running" == "true" ]; then
+  spotify_is_playing="$(echo "$spotify_output" | jq '.state == "playing"' 2>/dev/null)"
+  if [ "$spotify_is_playing" == "true" ]; then
     echo "$spotify_output" | jq -r --arg icon "$spotify_icon" '"\($icon)  \(.artist[0:30]) - \(.name[0:30])"'
     exit
   fi
