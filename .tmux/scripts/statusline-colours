@@ -13,9 +13,15 @@
 # Block backgrounds are fixed palette slots (see statusline.conf), but no single
 # text slot reads well on them across themes (e.g. colour7 on colour19 is 1.3:1
 # in Nord Light). So for each block this reads the current Ghostty theme and
-# picks the candidate with the highest WCAG contrast:
+# picks the candidate with the most contrast:
 #   - palette slots 0, 7, 8, 15, 18-21 and the theme's background/foreground
-#   - if none reaches 4.5:1, near-black or near-white instead
+#   - if none is good enough, near-black or near-white instead
+# On the bar and the current tab (neutral greys) contrast is WCAG 2's ratio,
+# and good enough is 4.5:1. On the coloured session/date and now playing
+# blocks it is APCA's Lc instead, and good enough is Lc 60 (fine for this
+# bold, status-bar text): WCAG 2 overrates dark text on mid-tone colours, so
+# it put near-black on Google Light's blue (Lc 33) where white reads far
+# better (Lc 76).
 #
 # The current tab's background is the bar colour (colour18) blended toward the
 # theme's foreground until it is 1.6:1 against the bar: a small step that
@@ -34,16 +40,23 @@
 #
 # Run by the theme commands (__theme_apply) and when tmux loads its config.
 # Usage: statusline-colours [theme-file]   (default: the one Ghostty uses)
+#        statusline-colours --check [theme]...
+#
+# --check changes nothing: it runs the same picker on every theme in
+# ~/.config/ghostty/themes (or just the ones named) and prints, for each text
+# block, the colour picked, its WCAG ratio and APCA Lc, and LOW when it misses
+# the block's target (4.5:1, or Lc 60 on the APCA blocks). Then a summary and
+# the worst five. A LOW block is already on the best fallback (near-black or
+# near-white): its background is too mid-tone for any text to reach the
+# target, so the fix would be a different background, not a different pick.
 
-theme_file=$1
-if [ -z "$theme_file" ]; then
-  current=$(sed -n 's/^theme = //p' "$HOME/.config/ghostty/base16" 2>/dev/null)
-  theme_file="$HOME/.config/ghostty/themes/$current"
-fi
-[ -f "$theme_file" ] || exit 0
+themes_dir="$HOME/.config/ghostty/themes"
 
-# block option  background slot
-settings=$(awk '
+# Print the settings for a theme file, one "option value" per line. With
+# check=1, also a "check option background text model wcag lc" line for each
+# text block.
+compute() {
+awk -v check="${2:-0}" '
   function hex(s,   i, n) {
     n = 0; s = tolower(s)
     for (i = 1; i <= length(s); i++) n = n * 16 + index("0123456789abcdef", substr(s, i, 1)) - 1
@@ -55,6 +68,21 @@ settings=$(awk '
     return 0.2126 * chan(hex(substr(c, 1, 2))) + 0.7152 * chan(hex(substr(c, 3, 2))) + 0.0722 * chan(hex(substr(c, 5, 2)))
   }
   function contrast(a, b,   x, y) { x = lum(a); y = lum(b); return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05) }
+
+  # APCA (0.0.98G) lightness contrast of text on bg, as |Lc| (0-~106)
+  function apca_y(c,   y) {
+    sub(/^#/, "", c)
+    y = 0.2126729 * (hex(substr(c, 1, 2)) / 255) ^ 2.4 + 0.7151522 * (hex(substr(c, 3, 2)) / 255) ^ 2.4 + 0.0721750 * (hex(substr(c, 5, 2)) / 255) ^ 2.4
+    return y < 0.022 ? y + (0.022 - y) ^ 1.414 : y
+  }
+  function apca(text, bg,   t, b, s) {
+    t = apca_y(text); b = apca_y(bg)
+    if (b > t) { s = (b ^ 0.56 - t ^ 0.57) * 1.14; return s < 0.1 ? 0 : (s - 0.027) * 100 }
+    s = (b ^ 0.65 - t ^ 0.62) * 1.14
+    return s > -0.1 ? 0 : -(s + 0.027) * 100
+  }
+  # Contrast by the given model: "wcag" (ratio) or "apca" (|Lc|)
+  function score(model, text, bg) { return model == "apca" ? apca(text, bg) : contrast(text, bg) }
 
   /^palette *= *[0-9]+=#/ { split($0, kv, "="); n = kv[2]; gsub(/ /, "", n); hexcol[n] = kv[3] }
   /^background *=/ { c = $0; sub(/.*#/, "#", c); hexcol["bg"] = c }
@@ -123,33 +151,90 @@ settings=$(awk '
     bg = mix(hexcol["18"], hexcol[slot], 0.2)
     print "@bg_alert", bg
     print "@alert", nudge(hexcol[slot], bg, 4.5)
+    report("@alert", bg, nudge(hexcol[slot], bg, 4.5), "wcag")
   }
 
-  function pick(option, bgslot,   cands, n, i, c, r, best, bestr, bg) {
+  # model: "wcag" (good enough at 4.5:1) or "apca" (good enough at Lc 60)
+  # In check mode, report the text colour picked for a block
+  function report(option, bg, text, model) {
+    if (check) print "check", option, bg, text, model, contrast(text, bg), apca(text, bg)
+  }
+
+  function pick(option, bgslot, model,   cands, n, i, c, r, best, besthex, bestr, bg, enough) {
     bg = hexcol[bgslot]
     if (bg == "") return
+    enough = model == "apca" ? 60 : 4.5
     n = split("0 7 8 15 18 19 20 21 bg fg", cands, " ")
     bestr = 0
     for (i = 1; i <= n; i++) {
       c = cands[i]
       if (c == bgslot || hexcol[c] == "") continue
-      r = contrast(hexcol[c], bg)
-      if (r > bestr) { bestr = r; best = (c ~ /^[0-9]+$/) ? "colour" c : hexcol[c] }
+      r = score(model, hexcol[c], bg)
+      if (r > bestr) { bestr = r; best = (c ~ /^[0-9]+$/) ? "colour" c : hexcol[c]; besthex = hexcol[c] }
     }
-    if (bestr < 4.5)
-      best = contrast("#111111", bg) >= contrast("#f5f5f5", bg) ? "#111111" : "#f5f5f5"
+    if (bestr < enough) {
+      best = score(model, "#111111", bg) >= score(model, "#f5f5f5", bg) ? "#111111" : "#f5f5f5"
+      besthex = best
+    }
     print option, best
+    report(option, bg, besthex, model)
   }
 
   END {
-    pick("@text_bar", "18")
-    pick("@text_current", blend_bg("@bg_current", "current", 1.6))
-    pick("@text_accent", "4")
-    pick("@text_music", "2")
+    pick("@text_bar", "18", "wcag")
+    pick("@text_current", blend_bg("@bg_current", "current", 1.6), "wcag")
+    pick("@text_accent", "4", "apca")
+    pick("@text_music", "2", "apca")
     alert_colours()
     claude_colours()
   }
-' "$theme_file")
+' "$1"
+}
+
+if [ "$1" = "--check" ]; then
+  shift
+  if [ $# -eq 0 ]; then
+    set -- "$themes_dir"/*
+  fi
+  for theme in "$@"; do
+    [ -f "$theme" ] || theme="$themes_dir/$theme"
+    [ -f "$theme" ] || { echo "statusline-colours: no theme $theme" >&2; continue; }
+    compute "$theme" 1 | sed -n "s|^check |${theme##*/} |p"
+  done | awk '
+    {
+      theme = $1; option = $2; bg = $3; text = $4; model = $5; wcag = $6; lc = $7
+      # Score against the model the block is picked by: the margin over its
+      # target, as a fraction, so the two models can be ranked together
+      ok = model == "apca" ? lc >= 60 : wcag >= 4.5
+      margin = model == "apca" ? lc / 60 : wcag / 4.5
+      printf "%-36s %-14s %s on %s  %5.2f:1  Lc %3.0f  (%s)%s\n", theme, option, text, bg, wcag, lc, model, ok ? "" : "  LOW"
+      total++; if (!ok) fails++
+      line[total] = sprintf("%-36s %-14s %5.2f:1  Lc %3.0f  (%s)", theme, option, wcag, lc, model)
+      score[total] = margin
+    }
+    END {
+      if (!total) exit 1
+      printf "\n%d of %d reach their target", total - fails, total
+      if (fails) printf "; %d LOW (no text colour reaches it on that background)", fails
+      print "\n\nWorst:"
+      for (k = 1; k <= 5 && k <= total; k++) {
+        worst = 0
+        for (i = 1; i <= total; i++) if (!(i in used) && (!worst || score[i] < score[worst])) worst = i
+        used[worst] = 1
+        print "  " line[worst]
+      }
+    }'
+  exit $?
+fi
+
+theme_file=$1
+if [ -z "$theme_file" ]; then
+  current=$(sed -n 's/^theme = //p' "$HOME/.config/ghostty/base16" 2>/dev/null)
+  theme_file="$themes_dir/$current"
+fi
+[ -f "$theme_file" ] || exit 0
+
+settings=$(compute "$theme_file")
 
 [ -n "$TMUX" ] || tmux has-session 2>/dev/null || { echo "$settings"; exit 0; }
 echo "$settings" | while IFS=' ' read -r option value; do

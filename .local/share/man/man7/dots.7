@@ -120,10 +120,23 @@ Colours are palette slots, so the theme commands recolour the bar (see
 Anything a slot can't do per theme is computed by
 .IR ~/.tmux/scripts/statusline-colours ,
 which the theme commands and tmux's config run: text colours (the
-highest-contrast candidate, at least 4.5:1, else near-black or near-white),
-the current tab (the bar blended toward the foreground to 1.6:1), the alert
-tint and text, and Claude orange with its pulse frames. Run it by hand to
-re-pick; with a theme file as its argument and no tmux it prints the values.
+highest-contrast candidate, else near-black or near-white; WCAG 4.5:1 on the
+bar and current tab, APCA Lc 60 on the coloured session/date and now playing
+blocks, where WCAG overrates dark text), the current tab (the bar blended
+toward the foreground to 1.6:1), the alert tint and text, and Claude orange
+with its pulse frames. Run it by hand to re-pick; with a theme file as its
+argument and no tmux it prints the values.
+.PP
+.B statusline-colours --check
+.RI [ theme ...]
+changes nothing: it runs the picker on every theme in
+.I ~/.config/ghostty/themes
+(or the ones named) and prints each text block's colour, WCAG ratio and APCA
+Lc, marking
+.B LOW
+where no text colour reaches the target on that background, then a summary
+and the worst five. Run it after changing the picker to see the effect across
+all themes.
 .PP
 The Claude animation:
 .TP
