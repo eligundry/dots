@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# One-line graph log, with the short SHA as an OSC 8 hyperlink to the commit
+# on the forge.
+#
+# Usage: git lg [git log args...]
+#
+# Git runs this as `git lg` because it's named git-* and on PATH. The link is
+# only added when stdout is a terminal and `origin` exists, so piping the
+# output gives plain text.
+
+set -euo pipefail
+
+# git@host:owner/repo.git or ssh://git@host/owner/repo.git -> https://host/owner/repo
+remote_url() {
+  git remote get-url origin 2>/dev/null |
+    sed -E \
+      -e 's#^git@([^:]+):#https://\1/#' \
+      -e 's#^ssh://git@([^/]+)/#https://\1/#' \
+      -e 's#\.git$##'
+}
+
+sha='%h'
+if [[ -t 1 ]]; then
+  url="$(remote_url || true)"
+  if [[ -n "$url" ]]; then
+    # OSC 8: ESC ] 8 ; ; URL BEL  text  ESC ] 8 ; ; BEL
+    sha="%x1b]8;;${url}/commit/%H%x07%h%x1b]8;;%x07"
+  fi
+fi
+
+format="%Cred${sha}%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset"
+
+exec git log --graph --abbrev-commit --date=relative --pretty=format:"$format" "$@"

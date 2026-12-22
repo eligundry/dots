@@ -764,6 +764,29 @@ for the JSON format.
 Fix screen recordings (e.g. BetterCapture) that play silently in QuickTime. They often have several audio tracks, and QuickTime only plays the first one, which is usually silent system audio. The script drops silent tracks and keeps the audible one without re-encoding. If more than one track is audible, it mixes them into one. Output defaults to
 .IR <input>_fixed.<ext> .
 .TP
+.B git log-extended [git log args...]
+.RB ( ~/.local/bin/git-log-extended )
+Traditional multi-line
+.B git log
+(full SHA, author, absolute date, full message), overriding the one-line
+.B format.pretty
+in
+.IR ~/.gitconfig .
+In a terminal, each SHA is an OSC 8 hyperlink to the commit on the
+.B origin
+remote's web host (needs
+.B hyperlinks
+in tmux's
+.BR terminal-features ).
+Piped output is plain text.
+.TP
+.B git lg [git log args...]
+.RB ( ~/.local/bin/git-lg )
+One-line
+.B git log --graph
+with the short SHA linked the same way as
+.BR "git log-extended" .
+.TP
 .B starship
 Shim in front of the real
 .BR starship ,

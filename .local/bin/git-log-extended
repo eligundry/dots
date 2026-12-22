@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Traditional multi-line `git log` (full SHA, author, absolute date, full
+# message), with the SHA as an OSC 8 hyperlink to the commit on the forge.
+#
+# Usage: git log-extended [git log args...]
+#
+# Git runs this as `git log-extended` because it's named git-* and on PATH.
+# The link is only added when stdout is a terminal and `origin` exists, so
+# piping the output gives plain text.
+
+set -euo pipefail
+
+date_format='%a %b %-d %Y %H:%M:%S %z'
+
+# git@host:owner/repo.git or ssh://git@host/owner/repo.git -> https://host/owner/repo
+remote_url() {
+  git remote get-url origin 2>/dev/null |
+    sed -E \
+      -e 's#^git@([^:]+):#https://\1/#' \
+      -e 's#^ssh://git@([^/]+)/#https://\1/#' \
+      -e 's#\.git$##'
+}
+
+sha='%H'
+if [[ -t 1 ]]; then
+  url="$(remote_url || true)"
+  if [[ -n "$url" ]]; then
+    # OSC 8: ESC ] 8 ; ; URL BEL  text  ESC ] 8 ; ; BEL
+    sha="%x1b]8;;${url}/commit/%H%x07%H%x1b]8;;%x07"
+  fi
+fi
+
+format="%C(yellow)commit ${sha}%C(auto)%d%Creset"
+format+="%nAuthor: %an <%ae>"
+format+="%nDate:   %ad"
+format+="%n%n%w(0,4,4)%B"
+
+exec git log --decorate --date=format:"$date_format" --pretty=format:"$format" "$@"
