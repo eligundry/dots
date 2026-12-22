@@ -181,6 +181,35 @@ require("lazy").setup(
     "gpanders/editorconfig.nvim", -- supposedly, nvim supports editorconfig natively, but I cannot get it to work _just_ right
     "nvim-tree/nvim-web-devicons",
     {
+      -- Inline images via the kitty graphics protocol (Ghostty supports it).
+      -- Works inside tmux thanks to `allow-passthrough on` in ~/.tmux.conf.
+      -- Needs ImageMagick (`magick`) to convert non-PNG formats.
+      "folke/snacks.nvim",
+      lazy = false,
+      priority = 900,
+      opts = {
+        image = {
+          enabled = true,
+          doc = {
+            enabled = true,
+            inline = true, -- render images in place in markdown etc.
+            float = true, -- show image under cursor in a float when not inline
+            max_width = 80,
+            max_height = 40,
+          },
+        },
+      },
+      keys = {
+        {
+          "<leader>ii",
+          function()
+            Snacks.image.hover()
+          end,
+          desc = "Snacks: show image under cursor",
+        },
+      },
+    },
+    {
       "seanbreckenridge/yadm-git.vim",
       dependencies = {
         "tpope/vim-fugitive",
